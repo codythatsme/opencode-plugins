@@ -1,6 +1,6 @@
 {
   "name": "opencode-thread-artifacts",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Find and open documents from an OpenCode Desktop thread above the composer.",
   "repository": {
     "type": "git",

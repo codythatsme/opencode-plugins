@@ -35,8 +35,7 @@ function render(name, keys) {
   const dest = path.join(folder, name)
   const script = path.join(folder, `${name}-steps.json`)
   fs.writeFileSync(script, JSON.stringify({ events: keys.map((key, i) => ({
-    t: 0.9 + i * 0.5, ...key.startsWith("text:") ? { type: "type", text: key.slice(5), every: 0.02 } :
-      key.startsWith("right:") ? { type: "secondary-click", key: key.slice(6) } : { type: "tap", key },
+    t: 0.9 + i * 0.5, ...(key.startsWith("right:") ? { type: "secondary-click", key: key.slice(6) } : { type: "tap", key }),
   })) }))
   console.log(dest)
   execFileSync(process.env.OPENCODE_DESKTOP || "/Applications/OpenCode.app/Contents/MacOS/OpenCode", [
@@ -59,5 +58,6 @@ const pill = scene.match(/plugin-pill-[^"]*thread-artifacts\.files/)?.[0]
 if (!pill) throw new Error("Artifacts pill did not appear")
 const tree = render("menu", [pill, ...steps])
 if (!steps.length && !tree.includes("Storefront.html")) throw new Error("Artifacts menu did not open")
+if (/ta-(find|refresh|retry)"/.test(tree)) throw new Error("Expected only the file list")
 if (/^(?:ta-more-|right:)/.test(steps.at(-1)) && !tree.includes("popup-item-copy")) throw new Error("File actions did not open")
 if (steps.at(-1) === "popup-item-copy" && !tree.includes("Path copied")) throw new Error("Copy action failed")

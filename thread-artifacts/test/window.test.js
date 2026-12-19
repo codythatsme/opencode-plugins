@@ -10,7 +10,6 @@ const { history } = require("../gui/history.js")
 function windowFixture() {
   const jobs = []
   const calls = []
-  let query = ""
   let pill
   let session = { id: "ses_a", directory: "/project", serverId: "local" }
   let docs = ["output/site.html", "notes/Plan.md", "/tmp/Outside.md"]
@@ -34,6 +33,7 @@ function windowFixture() {
     },
     Sessions: { Routed: () => session, RoutedChanged: { Connect(fn) { route = fn } } },
     System: {
+      Now: () => 10000,
       OpenPath(file) { calls.push(["open", file]); return true },
       CopyText(file) { calls.push(["copy", file]) },
       Reveal(file) { calls.push(["reveal", file]) },
@@ -50,7 +50,6 @@ function windowFixture() {
   const ctx = {
     GetService: name => services[name],
     CreateSignal: () => signal,
-    CreateEditor: () => ({ ...signal, Changed: signal, Text: () => query, SetText: text => { query = text } }),
     AddComposerPill(spec) { pill = spec },
     AddCommand() {}, Disposing: signal,
   }
@@ -68,10 +67,8 @@ function windowFixture() {
     services, calls,
     async flush() { while (jobs.length) await jobs.shift()() },
     label() { return pill.show({ sessionId: session.id })?.label },
-    list(text = "") {
-      query = text
+    menu() {
       return pill.renderMenu({ Memo: (_key, _version, build) => build() }, { sessionId: session.id })
-        .children.find(node => node.name === "virtualList")
     },
     move(id, files, serverId = "local") {
       session = { ...session, id, serverId }
@@ -90,10 +87,10 @@ test("click opens the right file in the default app; right click and the overflo
   const w = windowFixture()
   await w.flush()
   assert.equal(w.label(), "Artifacts · 3")
-  assert.equal(w.list("MD").count, 2)
-  assert.equal(w.list("Markdown").count, 2)
-  assert.equal(w.list("missing"), undefined)
-  const row = w.list("notes").renderRow(0)
+  const list = w.menu()
+  assert.equal(list.name, "virtualList")
+  assert.equal(list.count, 3)
+  const row = list.renderRow(1)
   row.children[0].onPress()
   const actions = ["copy", "preview", "reveal", "jump"]
   w.services.Menu.OpenAsync = async spec => {
@@ -103,7 +100,7 @@ test("click opens the right file in the default app; right click and the overflo
   }
   await row.onContextMenu()
   for (let i = 0; i < 3; i++) await row.children[1].onPress()
-  w.list("Outside").renderRow(0).children[0].onPress()
+  list.renderRow(0).children[0].onPress()
   assert.deepEqual(w.calls, [
     ["open", "/project/notes/Plan.md"], ["copy", "/project/notes/Plan.md"], ["preview", "ses_a", "notes/Plan.md"],
     ["reveal", "/project/notes/Plan.md"], ["jump", "ses_a", "msg_1"], ["reveal", "/tmp/Outside.md"],
@@ -113,7 +110,7 @@ test("click opens the right file in the default app; right click and the overflo
 test("a late menu result cannot act on the next thread; remote and empty threads have no pill", async () => {
   const w = windowFixture()
   await w.flush()
-  const row = w.list("html").renderRow(0)
+  const row = w.menu().renderRow(2)
   w.services.Menu.OpenAsync = async () => "copy"
   const pending = row.onContextMenu()
   w.move("ses_b", [])
@@ -131,4 +128,28 @@ test("a late menu result cannot act on the next thread; remote and empty threads
   w.move("ses_c", ["remote.html"], "ssh")
   await w.flush()
   assert.equal(w.label(), undefined)
+})
+
+test("opening a stale list rechecks files once, keeping existing rows usable until it finishes", async () => {
+  const w = windowFixture()
+  await w.flush()
+  const list = w.menu()
+  const stats = []
+  w.services.Workspace.StatAsync = async path => {
+    stats.push(path)
+    return { exists: path !== "notes/Plan.md", size: 3072 }
+  }
+  list.onVisibleRows()
+  await w.flush()
+  assert.deepEqual(stats, [])
+  w.services.System.Now = () => 15000
+  list.onVisibleRows()
+  list.onVisibleRows()
+  assert.equal(w.menu().count, 3)
+  await w.flush()
+  assert.equal(w.label(), "Artifacts · 2")
+  assert.equal(w.menu().rowKey(1), "/project/output/site.html")
+  w.menu().onVisibleRows()
+  await w.flush()
+  assert.deepEqual(stats, ["notes/Plan.md", "output/site.html"])
 })

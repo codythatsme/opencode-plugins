@@ -14,7 +14,6 @@ module.exports = plugin.defineWindow(ctx => {
   const platform = ctx.GetService("App").Platform
   const reveal = platform === "macos" ? "Reveal in Finder" :
     platform === "windows" ? "Show in File Explorer" : "Show in file manager"
-  const search = ctx.CreateEditor()
   const changed = ctx.CreateSignal()
   let state
   let disposed = false
@@ -33,33 +32,39 @@ module.exports = plugin.defineWindow(ctx => {
   async function load(s) {
     if (!active(s) || s.loading) return
     s.loading = true
-    s.error = ""
     const previous = !s.full && !s.revert && s.newest ? s : null
+    const recheck = s.recheck
+    s.recheck = false
     s.full = false
     s.pending = false
-    changed.Fire()
     try {
-      const result = await history({ Server, Workspace }, s.session, previous, () => active(s))
-      if (result && active(s)) Object.assign(s, result)
+      const result = await history({ Server, Workspace }, s.session, previous, () => active(s), recheck)
+      if (result && active(s)) Object.assign(s, result, { error: "" })
     } catch (error) {
       s.error = error.message || "Couldn’t load artifacts."
       s.full = true
     } finally {
       s.loading = false
       if (active(s)) {
+        if (!previous || recheck || s.error) s.checkedAt = System.Now()
         changed.Fire()
         if (s.pending) task.defer(() => load(s))
       }
     }
   }
 
+  // Desktop reports visible rows on open and on scroll. Keep the cached list
+  // interactive, and skip repeat checks as the user scrolls or quickly reopens it.
+  function visible(s) {
+    if (!active(s) || s.loading || System.Now() - s.checkedAt < 2000) return
+    s.recheck = true
+    refresh()
+  }
+
   function refresh(full = false) {
     const session = current()
     if (!session) return
-    if (!state || !active(state)) {
-      state = { session, items: [] }
-      search.SetText("")
-    }
+    if (!state || !active(state)) state = { session, items: [] }
     const s = state
     if (full) s.full = true
     if (s.pending) return
@@ -70,7 +75,6 @@ module.exports = plugin.defineWindow(ctx => {
   function perform(s, file, action) {
     if (!active(s)) return
     Popover.Close()
-    search.SetText("")
     if (action === "copy") {
       System.CopyText(file.path)
       Toast.Success("Path copied", file.name)
@@ -115,9 +119,9 @@ module.exports = plugin.defineWindow(ctx => {
     renderMenu(view, props) {
       const s = state
       if (!s || props.sessionId !== s.session.id || !active(s)) return null
-      const version = `${s.session.id}:${changed.Version()}:${search.Version()}`
-      return view.Memo("ta-menu", version, () => menu(s, search, version, {
-        refresh: () => refresh(true),
+      const version = `${s.session.id}:${changed.Version()}`
+      return view.Memo("ta-menu", version, () => menu(s, version, {
+        visible: () => visible(s),
         open: file => perform(s, file, "open"),
         menu: (file, key) => options(s, file, key),
       }))
@@ -141,6 +145,5 @@ module.exports = plugin.defineWindow(ctx => {
   }
   Server.Connected.Connect(up => { if (up) refresh(true) })
   ctx.Disposing.Connect(() => { disposed = true })
-  search.Changed.Connect(() => changed.Fire())
   task.defer(() => refresh(true))
 })

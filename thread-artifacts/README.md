@@ -1,6 +1,6 @@
 # Thread Artifacts
 
-Open **Artifacts · 6** above the composer to browse the documents from a local OpenCode Desktop chat. The number is the count of distinct paths in that thread. Search by name, folder or extension, including `.html` and `.md`.
+Open **Artifacts** above the composer to browse documents from a local OpenCode Desktop chat. The number shows how many distinct document paths the thread contains.
 
 ![The dropdown in dark mode and the file actions in light mode, using sample data](preview.png)
 
@@ -25,7 +25,7 @@ Select the local server and approve **Thread Artifacts** in **Settings → Exten
 - **Click** a workspace document to open it in the operating system's default application.
 - **Right-click** or use **…** to copy its absolute path, reveal it in the file manager, open it in OpenCode, or jump to the latest message that referenced it.
 - **External** marks files outside the active workspace. Clicking one reveals it in the file manager. You can still copy the path and jump to the message. Desktop restricts default-app opening to workspace files.
-- **Refresh** rescans the thread and checks workspace files again. If the dropdown is hidden, run **Refresh thread artifacts** from the command palette.
+- Open the dropdown to see the file list immediately. It checks for changes in the background when the list needs updating. To rescan the entire thread, run **Refresh thread artifacts** from the command palette.
 
 ## What appears
 
@@ -54,5 +54,4 @@ Run `npm test` with Node 22+. The following commands exercise the dropdown with 
 node test/render.js 1080x720
 THEME=light node test/render.js 1080x720 ta-more-1
 node test/render.js 1080x720 right:ta-open-1 popup-item-copy
-node test/render.js 1080x720 ta-find text:html
 ```

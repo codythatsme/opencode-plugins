@@ -2,7 +2,7 @@ const { collect } = require("./documents.js")
 
 // Keep only document metadata and the last completed message. A new turn normally
 // needs one page, even in a thread with years of history.
-async function history({ Server, Workspace }, session, previous, active) {
+async function history({ Server, Workspace }, session, previous, active, recheck = false) {
   const base = `/api/session/${encodeURIComponent(session.id)}`
   const options = { server: session.serverId, headers: { "x-opencode-capabilities": "experimental-media-uri" } }
   async function get(path) {
@@ -48,6 +48,13 @@ async function history({ Server, Workspace }, session, previous, active) {
     seen.add(cursor)
   }
 
+  // The dropdown can recheck known files without paging through old messages.
+  // Copy cached entries so an interrupted check can't change the visible list.
+  if (matched && recheck) {
+    for (const file of previous.items) {
+      if (!found.has(file.key)) found.set(file.key, { ...file })
+    }
+  }
   const items = []
   for (const file of found.values()) {
     if (!active()) return
@@ -59,7 +66,7 @@ async function history({ Server, Workspace }, session, previous, active) {
     }
     items.push(file)
   }
-  if (matched) {
+  if (matched && !recheck) {
     for (const file of previous.items) {
       if (!found.has(file.key)) items.push(file)
     }

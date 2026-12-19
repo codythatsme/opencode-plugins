@@ -6,7 +6,7 @@ Install each plugin directly from its folder in this repository. Each has its ow
 
 ## [Thread Artifacts](thread-artifacts/)
 
-Find HTML, Markdown, PDFs and other documents from a local chat in a searchable **Artifacts** dropdown above the composer. Click a file to open it in your default app. Right-click for **Copy path**, **Reveal in Finder**, **Open in OpenCode** and **Jump to message**.
+Browse HTML, Markdown, PDFs and other documents from a local chat in the **Artifacts** dropdown above the composer. Click a file to open it in your default app. Right-click for **Copy path**, **Reveal in Finder**, **Open in OpenCode** and **Jump to message**.
 
 ![Thread Artifacts dropdown and file actions in OpenCode Desktop with sample data](thread-artifacts/preview.png)
 
