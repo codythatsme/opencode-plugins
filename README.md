@@ -2,6 +2,24 @@
 
 Install each plugin directly from its folder in this repository. Each has its own package, permissions, and setup instructions.
 
+[Thread Artifacts](#thread-artifacts) · [Thread Tools](#thread-tools)
+
+## [Thread Artifacts](thread-artifacts/)
+
+Find HTML, Markdown, PDFs and other documents from a local chat in a searchable **Artifacts** dropdown above the composer. Click a file to open it in your default app. Right-click for **Copy path**, **Reveal in Finder**, **Open in OpenCode** and **Jump to message**.
+
+![Thread Artifacts dropdown and file actions in OpenCode Desktop with sample data](thread-artifacts/preview.png)
+
+### Install Thread Artifacts
+
+```sh
+opencode plugin add 'github:codythatsme/opencode-plugins#main::path:thread-artifacts'
+```
+
+Use the OpenCode **v2** CLI, then enable **Thread Artifacts** in Desktop under **Settings → Extensions → Plugins**. The dropdown appears in chats with matching files.
+
+[macOS install, supported formats and file access](thread-artifacts/README.md)
+
 ## [Thread Tools](thread-tools/)
 
 Open your editor, run project scripts, commit selected files, and check GitHub pull requests from a floating card in a local OpenCode Desktop chat. In smaller windows, open it from the chat header.

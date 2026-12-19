@@ -1,0 +1,19 @@
+{
+  "name": "opencode-thread-artifacts",
+  "version": "0.1.0",
+  "description": "Find and open documents from an OpenCode Desktop thread above the composer.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codythatsme/opencode-plugins.git",
+    "directory": "thread-artifacts"
+  },
+  "homepage": "https://github.com/codythatsme/opencode-plugins/tree/main/thread-artifacts",
+  "type": "commonjs",
+  "exports": {
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": ["gui", "preview.png"],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
