@@ -1,0 +1,53 @@
+# OpenCode plugins
+
+Install each plugin directly from its folder in this repository. Each has its own package, permissions, and setup instructions.
+
+## [Thread Tools](thread-tools/)
+
+Open your editor, run project scripts, commit selected files, and check GitHub pull requests from a floating card in a local OpenCode Desktop chat. In smaller windows, open it from the chat header.
+
+![Thread Tools in a wide OpenCode Desktop chat with sample data](thread-tools/preview.png)
+
+[Compact preview](thread-tools/compact.png) · [Features and permissions](thread-tools/README.md)
+
+### Install
+
+With the OpenCode **v2** CLI, run this on each device:
+
+```sh
+opencode plugin add 'github:codythatsme/opencode-plugins#main::path:thread-tools'
+```
+
+On macOS, if `opencode` is missing or still on v1, use the CLI bundled with Desktop:
+
+```sh
+"/Applications/OpenCode.app/Contents/Resources/opencode-cli" plugin add 'github:codythatsme/opencode-plugins#main::path:thread-tools'
+```
+
+In Desktop, select the local server and approve **Thread Tools** under **Settings → Extensions → Plugins**. The card appears in local chats. Git features need Git; GitHub features also need an authenticated [GitHub CLI](https://cli.github.com/).
+
+<details>
+<summary>Install using a shared OpenCode v2 configuration</summary>
+
+Add the same string to the `plugins` array in your global `~/.config/opencode/opencode.jsonc`. Keep any existing entries.
+
+```json
+{
+  "plugins": ["github:codythatsme/opencode-plugins#main::path:thread-tools"]
+}
+```
+
+The CLI command and the configuration entry are two ways to set up the same installation. If you previously copied the plugin into Desktop's data folder, move that copy out of `plugins/` before switching to GitHub.
+
+</details>
+
+### Updates and removal
+
+`#main` follows the branch. OpenCode v2 checks for updates on startup and every 24 hours. Desktop may ask you to approve changed plugin files. Scripts, shortcuts, and chat preferences stay on each device.
+
+```sh
+opencode plugin update 'github:codythatsme/opencode-plugins#main::path:thread-tools'
+opencode plugin remove 'github:codythatsme/opencode-plugins#main::path:thread-tools'
+```
+
+To pin a revision, replace `main` with a full commit hash when installing. See [OpenCode’s plugin documentation](https://opencode.ai/docs/plugins/) for details.

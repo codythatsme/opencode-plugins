@@ -1,0 +1,19 @@
+{
+  "name": "opencode-thread-tools",
+  "version": "0.1.0",
+  "description": "A floating card for project scripts, Git actions and GitHub pull requests in OpenCode Desktop.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codythatsme/opencode-plugins.git",
+    "directory": "thread-tools"
+  },
+  "homepage": "https://github.com/codythatsme/opencode-plugins/tree/main/thread-tools",
+  "type": "commonjs",
+  "exports": {
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": ["gui", "preview.png", "compact.png"],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

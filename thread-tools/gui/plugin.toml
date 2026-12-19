@@ -1,0 +1,16 @@
+id = "thread-tools"
+name = "Thread Tools"
+version = "0.1.0"
+contract = "1.21"
+description = "Open the current workspace, run saved scripts, review changes and manage GitHub pull requests."
+capabilities = ["process", "terminal", "embeds"]
+
+[[stores]]
+name = "actions"
+
+[[stores]]
+name = "hidden"
+scope = "session"
+
+[[stores]]
+name = "links"
