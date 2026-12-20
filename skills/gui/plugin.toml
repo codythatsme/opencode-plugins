@@ -1,0 +1,7 @@
+id = "skills"
+name = "Skills"
+version = "0.1.0"
+contract = "1.21"
+description = "Browse local agent skills, author instructions, and install and update skills from skills.sh."
+capabilities = ["process"]
+os = ["macos", "linux"]

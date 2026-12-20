@@ -19,6 +19,8 @@ module.exports = plugin.defineWindow(ctx => {
   const Menu = ctx.GetService("Menu")
   const Toast = ctx.GetService("Toast")
   const Store = ctx.GetService("Store")
+  const inboxOpen = ctx.GetService("Contracts").Use("pull-requests.open")
+  const skillsOpen = ctx.GetService("Contracts").Use("skills.open")
   const hidden = Store.SessionValue("hidden", false)
   // SessionValue evicts after 50 chats. Only store chats with explicit links, until unlinked.
   const links = Store.Value("links", {})
@@ -282,8 +284,15 @@ module.exports = plugin.defineWindow(ctx => {
   function canFloat(session) {
     return wide && !Layout.Narrow() && !Layout.RegionOpen(session.id)
   }
+  // Leave chat preferences and in-flight Git work alone on full-page views.
+  function cardSession() {
+    return inboxOpen.Get() || skillsOpen.Get() ? null : current()
+  }
+  for (const page of [inboxOpen, skillsOpen]) page.Changed.Connect(() => {
+    if (page.Get() && Popover.IsOpen("tools")) Popover.Close()
+  })
   function toggle() {
-    const session = current()
+    const session = cardSession()
     if (!session) return
     if (canFloat(session)) {
       Popover.Close()
@@ -297,7 +306,7 @@ module.exports = plugin.defineWindow(ctx => {
   ctx.AddSlot({
     at: "session.header", id: "toggle", order: 5,
     render(view, props) {
-      const session = current()
+      const session = cardSession()
       if (!session || session.id !== props.sessionId || !props.active) return null
       const shown = canFloat(session) ? !hidden.Get(session.id) : Popover.IsOpen("tools")
       const label = shown ? "Hide Thread Tools" : "Show Thread Tools"
@@ -310,7 +319,7 @@ module.exports = plugin.defineWindow(ctx => {
   ctx.AddSlot({
     at: "window.overlay", id: "card",
     render(view, props) {
-      const session = current()
+      const session = cardSession()
       if (!session || session.id !== props.sessionId || !canFloat(session) || hidden.Get(session.id) ||
           Dialog.AnyOpen() || Popover.IsOpen("tools")) return null
       return content(view, session, true)
@@ -319,12 +328,12 @@ module.exports = plugin.defineWindow(ctx => {
   ctx.AddPopover({
     id: "tools", width: 264, title: "Thread Tools",
     render(view) {
-      const session = current()
+      const session = cardSession()
       return session ? content(view, session, false) : null
     },
   })
   ctx.AddCommand({ id: "toggle", title: "Toggle Thread Tools", section: "session", requiresSession: true,
-    enabled: () => !!current(), run: toggle })
+    enabled: () => !!cardSession(), run: toggle })
   ctx.AddCommand({ id: "link", title: "Link GitHub pull request to chat", section: "session", requiresSession: true,
     enabled: () => !!current(), run: safe(() => {
       const session = current()
@@ -342,7 +351,7 @@ module.exports = plugin.defineWindow(ctx => {
   ctx.Disposing.Connect(() => { disposed = true })
   async function tick() {
     if (disposed) return
-    const session = current()
+    const session = cardSession()
     if (session && ((canFloat(session) && !hidden.Get(session.id)) || Popover.IsOpen("tools"))) {
       await refresh(false)
     }

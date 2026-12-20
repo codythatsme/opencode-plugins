@@ -2,7 +2,39 @@
 
 Install each plugin directly from its folder in this repository. Each has its own package, permissions, and setup instructions.
 
-[Thread Artifacts](#thread-artifacts) · [Thread Tools](#thread-tools)
+[Pull Requests](#pull-requests) · [Skills](#skills) · [Thread Artifacts](#thread-artifacts) · [Thread Tools](#thread-tools)
+
+## [Pull Requests](pull-requests/)
+
+Select **Pull Requests** in the sidebar footer below your threads to see open PRs and review requests in the chat area. Read diffs, investigate checks, post reviews, manage labels and merge across repositories using your existing GitHub CLI login.
+
+![Pull Requests in OpenCode Desktop with sample data](pull-requests/preview.png)
+
+### Install Pull Requests
+
+```sh
+opencode plugin add 'github:codythatsme/opencode-plugins#main::path:pull-requests'
+```
+
+Enable **Pull Requests** in Desktop under **Settings → Extensions → Plugins**. If you use top tabs, run **Open Pull Requests** from the command palette.
+
+[Local setup, keyboard shortcuts and permissions](pull-requests/README.md)
+
+## [Skills](skills/)
+
+Open **Skills** in the sidebar footer to see your installed agent skills, their locations and available updates. Search skills.sh, preview instructions, install to `~/.agents/skills` or other agent folders, edit skills and control model invocation.
+
+![Skills in OpenCode Desktop with sample data](skills/preview.png)
+
+### Install Skills
+
+```sh
+opencode plugin add 'github:codythatsme/opencode-plugins#main::path:skills'
+```
+
+Enable **Skills** in **Settings → Extensions → Plugins**. Requires macOS or Linux, Node.js 22.20+, npm and Git.
+
+[Setup, supported locations, backups and permissions](skills/README.md)
 
 ## [Thread Artifacts](thread-artifacts/)
 

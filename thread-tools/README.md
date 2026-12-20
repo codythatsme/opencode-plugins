@@ -18,6 +18,8 @@ Review the permissions when Desktop prompts you. Thread Tools uses `process` to 
 
 Choose **Enable** when OpenCode asks about Thread Tools. The card icon beside the session usage indicator toggles the card. You can also run **Toggle Thread Tools** from the command palette. The card floats at 1400 × 510 logical points or larger. Smaller windows and chats with an open side region use a popover. Desktop remembers visibility for its 50 most recently accessed sessions.
 
+Thread Tools hides while you browse [Pull Requests](../pull-requests/) or [Skills](../skills/) and respects each chat’s saved visibility when you return.
+
 - **Open in editor:** Click the app icon to launch the last-used app for this folder or worktree. The arrow lists installed apps and Copy path. OpenCode manages this preference.
 - **Scripts:** Choose **Add project script**, then enter a name and a single-line command. Add a preview URL to open a browser tab when the script runs. Saving a command never runs it.
 - **Manage scripts:** Use the arrow to run another script or change the primary script, edit or delete an action. The last script run becomes primary. Each script runs in a new OpenCode terminal and has an assignable action in **Settings → Shortcuts**. Saved commands are stored locally as plain text; use environment variables for credentials.

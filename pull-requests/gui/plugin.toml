@@ -1,0 +1,6 @@
+id = "pull-requests"
+name = "Pull Requests"
+version = "0.1.0"
+contract = "1.21"
+description = "Browse, review and manage open GitHub pull requests across repositories using your local GitHub CLI."
+capabilities = ["process"]

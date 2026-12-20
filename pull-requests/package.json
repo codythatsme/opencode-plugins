@@ -1,0 +1,16 @@
+{
+  "name": "opencode-pull-requests",
+  "version": "0.1.0",
+  "description": "A cross-repository GitHub pull request inbox and review workspace for OpenCode Desktop.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codythatsme/opencode-plugins.git",
+    "directory": "pull-requests"
+  },
+  "type": "commonjs",
+  "exports": {
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": ["gui", "preview.png"],
+  "scripts": { "test": "node --test test/*.test.js" }
+}
