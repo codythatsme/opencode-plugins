@@ -1,0 +1,17 @@
+{
+  "name": "opencode-skill-picker",
+  "version": "0.1.0",
+  "description": "Type $ to search and insert skills in the OpenCode Desktop composer.",
+  "type": "commonjs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codythatsme/opencode-plugins.git",
+    "directory": "skill-picker"
+  },
+  "exports": { "./gui-experimental": "./gui/plugin.toml" },
+  "files": ["gui"],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:desktop": "node test/desktop.js"
+  }
+}
