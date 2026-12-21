@@ -29,7 +29,7 @@ Select the local server and approve **Thread Artifacts** in **Settings → Exten
 
 ## What appears
 
-Thread Artifacts looks for HTML, Markdown, plain text, Mermaid, CSV/TSV, PDF, Office, iWork, OpenDocument and other document formats. The [extension list](gui/documents.js) is case-insensitive. For images, video and audio, use Desktop's separate Media panel.
+Thread Artifacts looks for HTML, Markdown, plain text, Mermaid, CSV/TSV, PDF, Office, iWork, OpenDocument and other document formats. The [extension list](gui/documents.ts) is case-insensitive. For images, video and audio, use Desktop's separate Media panel.
 
 Opening a local thread loads its saved history, including messages from before installation. The dropdown appears when there are matches. New results appear as the assistant finishes steps. Each path appears once, most recent first, with the current file on disk.
 
@@ -48,10 +48,10 @@ opencode plugin remove 'github:codythatsme/opencode-plugins#main::path:thread-ar
 
 Desktop loads `gui/` directly through the [GUI plugin API](https://opencode.ai/docs/build/plugins/gui/), contract 1.21. To develop locally, put the absolute path of `thread-artifacts/` in the global `plugins` array in place of the GitHub entry.
 
-Run `npm test` with Node 22+. The following commands exercise the dropdown with sample data in Desktop's isolated offline session scene (tested on macOS, Desktop 2.6.3). Each prints the paths for the snapshots and element trees.
+Run `npm ci` at the repository root with Node 22.20+, then `npm test` in this directory. The following commands exercise the dropdown with sample data in Desktop's isolated offline session scene (tested on macOS, Desktop 2.6.5). Each prints the paths for the snapshots and element trees.
 
 ```sh
-node test/render.js 1080x720
-THEME=light node test/render.js 1080x720 ta-more-1
-node test/render.js 1080x720 right:ta-open-1 popup-item-copy
+node test/render.ts 1080x720
+THEME=light node test/render.ts 1080x720 ta-more-1
+node test/render.ts 1080x720 right:ta-open-1 popup-item-copy
 ```

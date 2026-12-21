@@ -70,12 +70,12 @@ No build or runtime dependencies beyond OpenCode Desktop and `gh`. From this fol
 
 ```sh
 npm test
-node test/live.js
-node test/render.js 1440x900 --sessions pr-open
-node test/render.js 1512x900 --with-tools pr-open
-node test/render.js 1200x760 pr-open pr-tab-files
-node test/render.js 1450x850 sidebar:80 pr-open sidebar:-55
-node test/render.js 1280x760 pr-open t-ses_fx0003aaaaaaaaaaaaaaaaaa --closed
+node test/live.ts
+node test/render.ts 1440x900 --sessions pr-open
+node test/render.ts 1512x900 --with-tools pr-open
+node test/render.ts 1200x760 pr-open pr-tab-files
+node test/render.ts 1450x850 sidebar:80 pr-open sidebar:-55
+node test/render.ts 1280x760 pr-open sec-tab-ses_fx0003aaaaaaaaaaaaaaaaaa --closed
 ```
 
-`live.js` only makes queries using the signed-in account and prints counts. `render.js` uses simulated data and a disposable profile. It prints the output path for the screenshot and element tree. Set `OPENCODE_DESKTOP` to the Desktop executable outside the default macOS installation, or `THEME=light` for light mode.
+`live.ts` only makes queries using the signed-in account and prints counts. `render.ts` uses simulated data and a disposable profile. It prints the output path for the screenshot and element tree. Set `OPENCODE_DESKTOP` to the Desktop executable outside the default macOS installation, or `THEME=light` for light mode.

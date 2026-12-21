@@ -8,12 +8,12 @@
     "directory": "thread-tools"
   },
   "homepage": "https://github.com/codythatsme/opencode-plugins/tree/main/thread-tools",
-  "type": "commonjs",
+  "type": "module",
   "exports": {
     "./gui-experimental": "./gui/plugin.toml"
   },
   "files": ["gui", "preview.png", "compact.png"],
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.ts"
   }
 }

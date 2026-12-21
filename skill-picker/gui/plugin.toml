@@ -1,6 +1,7 @@
 id = "skill-picker"
 name = "Skill Picker"
 version = "0.1.0"
+entry = "init.ts"
 contract = "1.21"
 description = "Type $ in the composer to search this project’s skills and insert a mention."
 capabilities = []

@@ -8,12 +8,12 @@
     "directory": "thread-artifacts"
   },
   "homepage": "https://github.com/codythatsme/opencode-plugins/tree/main/thread-artifacts",
-  "type": "commonjs",
+  "type": "module",
   "exports": {
     "./gui-experimental": "./gui/plugin.toml"
   },
   "files": ["gui", "preview.png"],
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.ts"
   }
 }

@@ -2,7 +2,7 @@
   "name": "opencode-skills-manager",
   "version": "0.1.0",
   "description": "Manage local agent skills and skills.sh installs in OpenCode Desktop.",
-  "type": "commonjs",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/codythatsme/opencode-plugins.git",
@@ -10,6 +10,6 @@
   },
   "exports": { "./gui-experimental": "./gui/plugin.toml" },
   "files": ["gui", "preview.png"],
-  "scripts": { "test": "node --test test/*.test.js" },
+  "scripts": { "test": "node --test test/*.test.ts" },
   "engines": { "node": ">=22.20" }
 }

@@ -50,10 +50,10 @@ Desktop 2.6.3 uses a non-modal overlay sized to the chat area. If you collapse t
 
 ```sh
 npm test
-node test/catalog.js
-node test/live.js
-PEERS=1 node test/render.js 1440x900 sk-open
-REAL=1 node test/render.js 1260x800 sk-open sk-invocation
+node test/catalog.ts
+node test/live.ts
+PEERS=1 node test/render.ts 1440x900 sk-open
+REAL=1 node test/render.ts 1260x800 sk-open sk-invocation
 ```
 
-`npm test` uses disposable homes and runs Desktop interaction tests if the executable is available. Set `OPENCODE_DESKTOP` outside the default macOS installation. `catalog.js` exercises the live CLI in a disposable home. `live.js` lists and checks your actual local library without changing it. The renderer uses sample data and an isolated Desktop profile. `REAL=1` uses the worker with a temporary local skill.
+`npm test` uses disposable homes and runs Desktop interaction tests if the executable is available. Set `OPENCODE_DESKTOP` outside the default macOS installation. `catalog.ts` exercises the live CLI in a disposable home. `live.ts` lists and checks your actual local library without changing it. The renderer uses sample data and an isolated Desktop profile. `REAL=1` uses the worker with a temporary local skill.

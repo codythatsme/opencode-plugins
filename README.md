@@ -101,3 +101,18 @@ opencode plugin remove 'github:codythatsme/opencode-plugins#main::path:thread-to
 ```
 
 To pin a revision, replace `main` with a full commit hash when installing. See [OpenCode’s plugin documentation](https://opencode.ai/docs/plugins/) for details.
+
+## Development
+
+All five plugins, including [Skill Picker](skill-picker/), use TypeScript and ES modules. Desktop loads `gui/init.ts` directly through each `gui/plugin.toml`. There is no build step.
+
+With Node.js 22.20+ and Git, run these commands from the repository root:
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run test:desktop
+```
+
+`typecheck` checks the GUI code against OpenCode’s Desktop types, then checks the Node tests and the embedded Skills worker. `npm test` runs all five suites, including Pull Requests and Skills interaction tests when Desktop is available. `test:desktop` runs Skill Picker’s keyboard and mouse checks. Set `OPENCODE_DESKTOP` to the Desktop executable if it’s outside the default macOS location.

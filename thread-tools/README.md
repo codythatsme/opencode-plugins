@@ -33,10 +33,10 @@ Git status refreshes every 20 seconds while the card is visible. GitHub status r
 
 The package exposes `./gui-experimental` through [OpenCode's GUI plugin API](https://opencode.ai/docs/build/plugins/gui/). The `gui/` directory is the entire plugin. It has no build step. To load a local checkout, add the absolute path to `thread-tools/` to the global `plugins` array in place of the GitHub entry.
 
-Run `npm test` with Node 22+ and Git. The tests use disposable local checkouts and simulate GitHub writes. To reproduce the screenshots on macOS, run `node test/render.js 1440x820 wide` or `THEME=light node test/render.js 1100x790 narrow tt-toggle`. The renderer prints the output path.
+Run `npm test` with Node 22.20+ and Git. The tests use disposable local checkouts and simulate GitHub writes. To reproduce the screenshots on macOS, run `node test/render.ts 1440x820 wide` or `THEME=light node test/render.ts 1100x790 narrow tt-toggle`. The renderer prints the output path.
 
 To test file selection and a real commit in a temporary repository, run:
 
 ```sh
-LOCAL_FIXTURE=1 node test/render.js 1440x820 commit tt-git tt-include-0 tt-input-0 'text:First commit' tt-submit
+LOCAL_FIXTURE=1 node test/render.ts 1440x820 commit tt-git tt-include-0 tt-input-0 'text:First commit' tt-submit
 ```

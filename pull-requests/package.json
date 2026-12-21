@@ -7,10 +7,10 @@
     "url": "git+https://github.com/codythatsme/opencode-plugins.git",
     "directory": "pull-requests"
   },
-  "type": "commonjs",
+  "type": "module",
   "exports": {
     "./gui-experimental": "./gui/plugin.toml"
   },
   "files": ["gui", "preview.png"],
-  "scripts": { "test": "node --test test/*.test.js" }
+  "scripts": { "test": "node --test test/*.test.ts" }
 }

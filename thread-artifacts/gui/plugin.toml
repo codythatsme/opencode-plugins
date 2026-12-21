@@ -1,5 +1,6 @@
 id = "thread-artifacts"
 name = "Thread Artifacts"
 version = "0.1.1"
+entry = "init.ts"
 contract = "1.21"
 description = "Open HTML, Markdown and other documents from a local chat in a dropdown above the composer."

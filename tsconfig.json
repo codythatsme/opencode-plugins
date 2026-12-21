@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.gui.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // The Node test harness and Desktop both declare console and AbortSignal.
+    "skipLibCheck": true
+  },
+  "include": ["*/gui/**/*.ts", "*/test/**/*.ts", "test/**/*.ts"]
+}
