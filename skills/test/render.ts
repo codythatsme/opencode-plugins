@@ -16,7 +16,8 @@ if (!process.env.REAL) {
   // Load the actual bridge (including its dependencies) before substituting
   // fixture replies. Never access the user's home from an offline scene.
   fs.copyFileSync(path.join(import.meta.dirname,"demo.ts"),path.join(gui,"demo.ts"))
-  patch(path.join(gui,"init.ts"), 'import { bridge } from "./bridge.ts"', 'import "./bridge.ts"\nimport { demo as bridge } from "./demo.ts"')
+  patch(path.join(gui,"init.ts"), 'import { bridge } from "./bridge.ts"', 'import "./bridge.ts"\nimport { demo as bridge, demoServer } from "./demo.ts"')
+  patch(path.join(gui,"init.ts"), "registry(Server, s.project)", "registry(demoServer, s.project)")
 } else {
   const sample = path.join(base, ".agents/skills/smoke-test")
   fs.mkdirSync(sample, {recursive:true})

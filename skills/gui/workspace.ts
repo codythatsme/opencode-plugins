@@ -1,6 +1,7 @@
 import ui from "@opencode/ui"
 import { flex, full, row, click, strong, title, text, muted, ellipsis, icon, button, tool, pill, empty, tabs, invocation } from "./widgets.ts"
 import { filters, state, pending, updateSet, updateTargets } from "./model.ts"
+import { visibility } from "./registry.ts"
 import { form } from "./forms.ts"
 import type { State, Actions, Navigation, Installed, Item } from "./types.ts"
 type Controls = Actions & Navigation
@@ -21,6 +22,8 @@ function sidebar(s: State, a: Controls) {
 }
 function entry(s: State, a: Controls, item: Item, i: number) {
   const local = !!item.locations
+  const unseen = local && visibility(s.registry, item)?.visible === false
+  const manual = local && !item.enabled
   const active = s.item?.key === item.key
   const out = state(s, item, "outdated")
   const removed = state(s, item, "removed")
@@ -29,16 +32,17 @@ function entry(s: State, a: Controls, item: Item, i: number) {
   const amount = local ? item.locations.length : item.installs
   return ui.col({ w: "full", px: 9, py: 2 }, [
     ui.col({ ...click, key: `sk-item-${i}`, w: "full", fill: active ? "surface-selected" : undefined,
-      label: item.id + ", " + source, gap: 7, radius: 8, px: 12, py: 11, onPress: () => a.select(i, true) }, [
+      label: item.id + ", " + source + (unseen ? ", " + filters.unseen : ""), gap: 7, radius: 8, px: 12, py: 11, onPress: () => a.select(i, true) }, [
       ui.row({ ...row, gap: 7 }, [
-        icon(!local || item.enabled ? "skill" : "book", !local || item.enabled ? "status-success" : "icon-weak", 15),
+        icon(manual ? "book" : "skill", unseen ? "status-warning" : manual ? "icon-weak" : "status-success", 15),
         ellipsis(item.id, { ...strong, size: 14 }),
         ...(removed ? [pill("Removed", "warning")] : out ? [icon("update", "status-info")] :
-          item.conflict ? [pill("Variant", "warning")] : local && !item.enabled ? [pill("Manual")] : []),
+          item.conflict ? [pill("Variant", "warning")] : manual ? [pill("Manual")] : []),
       ]),
       ui.row({ ...row, gap: 5 }, [
         ellipsis(source, { color: "text-muted", size: 12 }),
-        ...(amount ? [muted(local ? amount + (amount === 1 ? " location" : " locations") : installs(amount), { size: 11, tabular: true })] : []),
+        ...(unseen ? [pill(filters.unseen, "warning")] :
+          amount ? [muted(local ? amount + (amount === 1 ? " location" : " locations") : installs(amount), { size: 11, tabular: true })] : []),
       ]),
     ]),
   ])
@@ -113,6 +117,7 @@ function list(s: State, a: Controls, stamp: string, narrow: boolean, width: numb
 }
 
 function installed(s: State, a: Controls, item: Installed, width: number) {
+  const registration = visibility(s.registry, item)
   const out = state(s,item,"outdated")
   const removed = state(s,item,"removed")
   const upToDate = state(s,item,"current")
@@ -135,6 +140,14 @@ function installed(s: State, a: Controls, item: Installed, width: number) {
     ]),
   ]
   if (removed) top.push(muted("The CLI could no longer find this skill upstream. Your local files are intact.", { wrap: true }))
+  if (registration?.visible === false) {
+    const shared = s.library.dirs.find(d => d.primary && d.scope === "global")
+    const installed = item.locations.some(l => l.root === shared?.dir)
+    const hint = installed ? "Refresh to check again." : "Choose Copy to… → Universal to add it to the shared skills folder."
+    top.push(text(registration.path ? "OpenCode uses a different file for this ID: " + registration.path :
+      "OpenCode can’t find this skill. " + hint, { color: "status-warning", size: 13, wrap: true, lineHeight: 19 }))
+  }
+  if (s.registry === null) top.push(muted("Couldn’t check which skills OpenCode can load.", { wrap: true }))
   if (item.conflict) top.push(muted("Another version has different files. Changes here affect only the locations below.", { wrap: true }))
   if (!item.editable || item.problem) top.push(text(item.problem || "External links are read-only. Reveal the skill to edit its source.",
     { color: "status-warning", size: 12, wrap: true }))
@@ -143,17 +156,26 @@ function installed(s: State, a: Controls, item: Installed, width: number) {
       text("Locations", { ...strong, size: 14 }), pill(item.locations.length), ui.spacer(),
       button("copy-to", "Copy to…", () => a.begin("copy"), { size: "small", variant: "ghost", disabled: s.writing }),
     ]),
-    ...item.locations.map((loc, i) => ui.row({ ...row, ...click, key: "sk-location-" + i, h: 32, px: 6, label: "Reveal " + loc.label,
-      help: loc.file, onPress: () => a.reveal(loc.path) }, [
-      icon("folder"), ellipsis(loc.label, { mono: true, size: 12, help: loc.file }),
+    ...item.locations.map((loc, i) => ui.row({ ...row, h: 32, gap: 5 }, [
+      ui.row({ ...flex, ...click, key: "sk-location-" + i, h: 32, px: 6, gap: 8, align: "center",
+        label: "Reveal " + loc.label, help: loc.file, onPress: () => a.reveal(loc.path) }, [
+        icon("folder"), ellipsis(loc.label, { mono: true, size: 12, help: loc.path }),
+      ]),
       ...(loc.link || loc.fileLink || loc.parentLinked ? [pill("Link")] : []),
+      ...(registration?.active === loc ? [pill("OpenCode", "success")] :
+        registration?.active && registration.active.file !== loc.file ? [pill("Other copy")] : []),
       tool("copy-" + i, "copy", "Copy path", () => a.copy(loc.path), { size: "small" }),
+      button("remove-location-" + i, "Remove…", () => a.begin("remove", { location: loc }), {
+        variant: "ghost", size: "small", label: "Remove " + loc.label,
+        disabled: s.writing || loc.parentLinked, help: loc.parentLinked ? "Read-only folder" : "Remove only " + loc.label,
+      }),
     ])),
   ]
   const body = [
     ui.col({ w: "full", gap: 10 }, top), ui.divider(),
     invocation(item.enabled, () => a.toggleModel(item), !item.editable || !!item.problem || s.writing,
-      !item.description ? "Add a description to make this skill discoverable in OpenCode." : undefined),
+      registration?.visible === false ? "This setting applies when OpenCode can load this copy." :
+        !item.description ? "Add a description to make this skill discoverable in OpenCode." : undefined),
     ui.divider(), ui.col({ w: "full", gap: 4 }, places), ui.divider(),
     ui.col({ w: "full", gap: 14 }, [
       ui.row({ ...row }, [icon("book"), text("SKILL.md", { ...strong, mono: true, size: 13 })]),

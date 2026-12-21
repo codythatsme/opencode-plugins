@@ -1,4 +1,5 @@
 import type { State, Item, Installed, Scope, Form, Status } from "./types.ts"
+import { visibility } from "./registry.ts"
 
 function state(s: State, item: Item, status: Status) {
   return item.sources?.find(source => s.states[source.token]?.state === status)
@@ -11,6 +12,7 @@ function filter(s: State) {
   const words = s.editors.search.Text().toLowerCase().trim().split(/\s+/)
   const items = s.library.items.filter(item => {
     if (s.tab === "updates" && !state(s, item, "outdated") && !state(s, item, "removed")) return false
+    if (s.filter === "unseen" && visibility(s.registry, item)?.visible !== false) return false
     if (s.filter === "manual" && item.enabled) return false
     if (s.filter === "auto" && !item.enabled) return false
     if (s.filter === "conflict" && !item.conflict) return false
@@ -38,5 +40,5 @@ function updateSet(s: State, scope: Scope) {
   return pending(s).filter(item => item.sources.some(source => source.scope === scope &&
     s.states[source.token]?.state === "outdated") && updateTargets(item, scope).length)
 }
-const filters: Record<string, string> = { all: "All skills", auto: "Model invocation on", manual: "Manual only", conflict: "Different versions", local: "Untracked" }
+const filters: Record<string, string> = { all: "All skills", unseen: "Not in OpenCode", auto: "Model invocation on", manual: "Manual only", conflict: "Different versions", local: "Untracked" }
 export { state, pending, filter, filters, destinations, updateSet, updateTargets }

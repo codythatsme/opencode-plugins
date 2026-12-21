@@ -1,6 +1,7 @@
 import ui from "@opencode/ui"
 import { flex, full, row, click, strong, title, text, muted, ellipsis, icon, button, pill, tabs, invocation } from "./widgets.ts"
 import { destinations, updateSet, updateTargets } from "./model.ts"
+import { visibility } from "./registry.ts"
 import type { State, Actions, Form, Hit } from "./types.ts"
 
 // Desktop's multiline textbox hit area is only as tall as the current lines.
@@ -101,7 +102,7 @@ function form(s: State, a: Actions, f: Form | { kind: "catalog"; item: Hit; inst
         [detail("Preview downloads a temporary copy without adding it to any agent.")]),
     ])
   }
-  const [heading, submit] = labels[kind]
+  const [heading, submit] = kind === "remove" && f.location ? ["Remove from this location?", "Remove"] : labels[kind]
   let valid = true
   nodes.push(text(kind === "update" && !f.all ? "Update skill" : heading, title))
   if (kind === "create") {
@@ -132,10 +133,20 @@ function form(s: State, a: Actions, f: Form | { kind: "catalog"; item: Hit; inst
     nodes.push(text(kind === "toggle" ? `Turn ${f.enabled ? "on" : "off"} for these files?` : "Files to save", strong))
     for (const file of new Set(item.locations.map(l => l.file))) nodes.push(muted(file, { mono: true, wrap: true }))
   } else if (kind === "remove") {
-    nodes.push(detail("Select the installations to remove. Removing a link keeps its target. Removing a folder includes its supporting files."),
-      scopes(s,a,f))
-    item.locations.filter(l => l.scope === f.scope).forEach((l,i) => nodes.push(choice(s,a,f,"sk-remove-" + i,l.path,
-      l.parentLinked ? "Read-only folder" : l.link ? "Symbolic link" : l.flat ? "Markdown file" : "Skill folder", l.label,l.parentLinked)))
+    if (f.location) {
+      const loc = f.location
+      nodes.push(text(loc.path, { mono: true, wrap: true, ...strong }),
+        detail(loc.link ? "Only the symbolic link will be removed. Its target will stay in place." :
+          loc.flat ? "Only this Markdown file will be removed." : "This skill folder and its supporting files will be removed."))
+      if (item.locations.length > 1) nodes.push(detail("All other locations will be kept."))
+      if (visibility(s.registry, item)?.active === loc) nodes.push(text("OpenCode currently loads this location.",
+        { color: "status-warning", wrap: true }))
+    } else {
+      nodes.push(detail("Select the installations to remove. Removing a link keeps its target. Removing a folder includes its supporting files."),
+        scopes(s,a,f))
+      item.locations.filter(l => l.scope === f.scope).forEach((l,i) => nodes.push(choice(s,a,f,"sk-remove-" + i,l.path,
+        l.parentLinked ? "Read-only folder" : l.link ? "Symbolic link" : l.flat ? "Markdown file" : "Skill folder", l.label,l.parentLinked)))
+    }
     valid = f.selected.size > 0
   } else if (kind === "update") {
     nodes.push(detail("The CLI will replace the selected folders, including local edits. Linked locations follow their targets. Model invocation settings are preserved."),

@@ -42,3 +42,24 @@ test("update review supports a subset; removing requires a confirmation", {skip}
   assert.ok(uninstall.some(it=>it.key==="sk-confirm"))
   assert.ok(uninstall.some(it=>it.text==="3 selected"))
 })
+test("Pi-only skills are flagged separately from manual invocation", {skip}, t => {
+  const el = scene(t,"sk-open","sk-item-2")
+  assert.equal(el.filter(it=>it.text==="Not in OpenCode").length,1)
+  assert.ok(el.some(it=>it.text?.includes("Choose Copy to… → Universal")))
+  assert.ok(el.some(it=>it.text==="~/.pi/agent/skills/brand-guidelines"))
+  const filtered = scene(t,"sk-open","sk-filter","key:ArrowDown","key:ArrowDown","key:Enter")
+  assert.deepEqual(filtered.filter(it=>it.key?.startsWith("sk-item-")).map(it=>it.label),
+    ["brand-guidelines, ~/.pi/agent/skills, Not in OpenCode"])
+})
+test("Remove beside the Pi path confirms just that copy and keeps the shared installation", {skip}, t => {
+  const steps = ["sk-open","sk-remove-location-2"]
+  const confirm = scene(t,...steps)
+  assert.ok(confirm.some(it=>it.text==="1 selected"))
+  assert.ok(confirm.some(it=>it.text==="~/.pi/agent/skills/accessibility-review"))
+  assert.ok(!confirm.some(it=>it.key==="sk-remove-0"))
+  const after = scene(t,...steps,"sk-confirm")
+  assert.ok(after.some(it=>it.text==="~/.agents/skills/accessibility-review"))
+  assert.ok(after.some(it=>it.text==="~/.claude/skills/accessibility-review"))
+  assert.ok(!after.some(it=>it.key==="sk-location-2"))
+  assert.ok(after.some(it=>it.text==="OpenCode"))
+})

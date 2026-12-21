@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 import { join } from "node:path"
 import { fixture } from "./worker.ts"
+import { visibility } from "../gui/registry.ts"
 
 function setup(t: test.TestContext) {
   const f = fixture()
@@ -38,9 +39,67 @@ test("one row per ID and file tree, including grouping folders, flat files and s
   assert.ok(report)
   assert.equal(report.conflict,true)
   assert.equal(report.locations.filter(l=>l.link).length,1)
+  const registry = new Map([["report",join(claude,"report/SKILL.md")],["notes",join(root,"notes.md")]])
+  assert.equal(visibility(registry,report)?.active?.link,true)
+  assert.equal(visibility(registry,items[0])?.visible,true)
+  assert.deepEqual(items.filter(it=>visibility(registry,it)?.visible).map(it=>it.id),["notes","report"])
   fs.writeFileSync(join(second,"notes.txt"),"changed after scan")
   await assert.rejects(run("toggle",{project,revision:report.revision,enabled:false}),/changed/)
   assert.doesNotMatch(fs.readFileSync(join(canonical,"SKILL.md"),"utf8"), /disable-model/)
+})
+
+test("copy a Pi skill to Universal, then remove only Pi and keep tracking and supporting files", async t => {
+  const { run, root, pi, home } = setup(t)
+  const id = "release"
+  const original = skill(pi,id)
+  fs.writeFileSync(join(original,"template.txt"),"Template")
+  const lock = join(home,".agents/.skill-lock.json")
+  fs.mkdirSync(join(home,".agents"),{recursive:true})
+  const tracking = JSON.stringify({version:3,skills:{[id]:{source:"team/repo",sourceType:"github",skillPath:"release/SKILL.md"}}})
+  fs.writeFileSync(lock,tracking)
+  const before = (await run("list")).items[0]
+  assert.equal(visibility(new Map(),before)?.visible,false)
+  assert.equal(visibility(new Map([[id,join(original,"SKILL.md")]]),before)?.visible,true)
+  await run("copy",{scope:"global",revision:before.revision,roots:[root],link:true})
+  const copied = (await run("list")).items[0]
+  const shared = join(root,id)
+  const registry = new Map([[id,join(shared,"SKILL.md")]])
+  assert.equal(copied.locations.length,2)
+  assert.equal(visibility(registry,copied)?.active?.path,shared)
+  const request = {scope:"global" as const,paths:[original]}
+  await assert.rejects(run("remove",{...request,revision:before.revision}),/changed/)
+  const { backup } = await run("remove",{...request,revision:copied.revision})
+  assert.ok(backup)
+  const manifest = JSON.parse(fs.readFileSync(join(backup,"manifest.json"),"utf8"))
+  assert.deepEqual(manifest,[{original,saved:join(backup,"0-release")}])
+  assert.equal(fs.existsSync(original),false)
+  assert.equal(fs.readFileSync(join(shared,"template.txt"),"utf8"),"Template")
+  assert.equal(fs.readFileSync(lock,"utf8"),tracking)
+  const after = (await run("list")).items[0]
+  assert.deepEqual(after.locations.map(l=>l.path),[shared])
+  assert.equal(visibility(registry,after)?.visible,true)
+})
+
+test("removing one location cannot break a retained SKILL.md link or a chained folder link", async t => {
+  const { run, root, pi, claude, project } = setup(t)
+  const original = skill(pi,"deploy")
+  const shared = join(root,"deploy")
+  fs.mkdirSync(shared,{recursive:true})
+  fs.symlinkSync(join(original,"SKILL.md"),join(shared,"SKILL.md"))
+  const chain = join(claude,"deploy")
+  fs.mkdirSync(claude,{recursive:true})
+  fs.symlinkSync(shared,chain)
+  const projectRoot = join(project,".agents/skills")
+  fs.mkdirSync(projectRoot,{recursive:true})
+  fs.symlinkSync(chain,join(projectRoot,"deploy"))
+  const { revision } = (await run("list",{project})).items[0]
+  for (const dir of [original,shared,chain]) {
+    await assert.rejects(run("remove",{project,revision,scope:"global",paths:[dir]}),/select the links/)
+  }
+  assert.equal(fs.realpathSync(join(projectRoot,"deploy/SKILL.md")),join(original,"SKILL.md"))
+  await run("remove",{project,revision,scope:"project",paths:[join(projectRoot,"deploy")]})
+  assert.equal(fs.existsSync(join(projectRoot,"deploy")),false)
+  assert.equal(fs.realpathSync(chain),shared)
 })
 
 test("invocation respects OpenCode precedence and preserves YAML comments, CRLF, and body", async t => {

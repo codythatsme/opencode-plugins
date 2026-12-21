@@ -1,10 +1,11 @@
-import type { Hit, Installed, Item, Library, Replies, Scope, Write } from "./protocol.ts"
+import type { Hit, Installed, Item, Library, Location, Replies, Scope, Write } from "./protocol.ts"
 export type * from "./protocol.ts"
 
 export interface FormOptions {
   all?: boolean
   scope?: Scope
   enabled?: boolean
+  location?: Location
 }
 export type Form = {
   enabled: boolean
@@ -17,7 +18,8 @@ export type Form = {
 } & (
   | { kind: "create"; item?: undefined }
   | { kind: "add"; item: Hit }
-  | { kind: Exclude<Write, "create" | "add">; item: Installed }
+  | { kind: "remove"; item: Installed; location?: Location }
+  | { kind: Exclude<Write, "create" | "add" | "remove">; item: Installed }
 )
 type Tab = "installed" | "discover" | "updates"
 export interface State {
@@ -29,6 +31,7 @@ export interface State {
   items: Item[]
   item?: Item | null
   library: Library
+  registry?: Map<string, string> | null
   hits: Hit[]
   states: Replies["check"]["states"]
   notices: string[]

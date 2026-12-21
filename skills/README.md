@@ -19,10 +19,11 @@ The plugin requests `process` to run a local Node.js worker. On first use it run
 ## Manage your library
 
 - **Installed** scans user-level skill locations from the CLI’s agent registry and the current local chat's project. It includes older paths such as `~/.pi/agent/skills`, `~/.codex/skills` and `.opencode/skills`. Select a location to reveal it, or use the copy icon to copy its path. Filter by location, invocation, untracked skills or different versions.
+- **Not in OpenCode** flags versions missing from the local server’s skill list for the active project. Use the filter beside search to see them together. The **OpenCode** badge under **Locations** marks the file OpenCode uses, including custom sources. If another version wins, the details show its path. Manual skills can still be registered, and agent permissions can limit access. The visibility check is unavailable offline or on a remote server.
 - **Discover** accepts a search phrase, `owner/repo@skill` or a skills.sh skill URL. Previewing runs an isolated CLI install to inspect the instructions. An install following a preview checks the downloaded files against what you saw. Review the source and any scripts before installing.
 - **New skill** generates `SKILL.md` from an ID, description and Markdown instructions. **Edit** opens the complete file including frontmatter. **Model invocation** changes `disable-model-invocation` and keeps an existing `metadata.opencode/autoinvoke` in sync. Manual skills remain explicitly loadable in OpenCode. Other agents may interpret the setting differently.
 - **Updates** lists available updates and skills that disappeared upstream. Opening the page checks tracked sources if the last check is over 15 minutes old. Refresh rescans and requests a fresh check. Select **Update…** for one skill or **Update all…** to review a batch and deselect individual skills. Review global and project updates separately. Updates preserve invocation settings and replace the rest of the selected folders, including local edits. Upstream removals never delete local files.
-- **Uninstall…** lets you remove selected locations. Removing a symlink leaves the original intact. Remove links before or together with their target.
+- **Remove…** beside a location asks you to confirm that exact path and backs it up before removal. **Uninstall…** lets you select several locations in a scope. Removing a symlink leaves the original intact. Remove links before or together with their target.
 
 `/` or `Cmd/Ctrl+F` focuses search. Use the arrow keys to select a skill, `Cmd/Ctrl+R` to refresh, and `Esc` to leave a form, clear the search or return to chat.
 
@@ -30,7 +31,7 @@ The plugin requests `process` to run a local Node.js worker. On first use it run
 
 New skills and installs default to `~/.agents/skills`. Choose **Project** for `./.agents/skills`. Select additional agent folders to link them to the shared folder. Clear the link option for independent copies. Selecting only agent-specific folders writes a copy to each.
 
-To move an existing skill to the shared folder, use **Copy to…**, select **Universal**, then check **Locations**. Use **Uninstall…** to remove only the redundant copies. Leave any links needed by agents that don't read the shared folder.
+To move a skill from Pi to the shared folder, choose **Copy to… → Universal**. Check that `~/.agents/skills` has the **OpenCode** badge, then choose **Remove…** beside `~/.pi/agent/skills` and confirm the Pi path. Leave any links needed by agents that don't read the shared folder.
 
 The library groups matching IDs by file contents, including scripts and references. It ignores `.DS_Store` and `.git`. Different versions appear separately. Edits affect the listed identical copies, including copies in both scopes; the confirmation lists the real files when several files or a linked dotfile are involved. Folder links pointing outside the library are read-only, but uninstalling the link is possible.
 

@@ -180,10 +180,15 @@ function remove(library: Inventory) {
   const chosen = item.locations.filter(loc => input.paths?.includes(loc.path))
   insist(chosen.length && chosen.length === input.paths?.length && chosen.every(l => l.scope === input.scope && !l.parentLinked),
     "Select valid locations in one scope.")
+  // A retained installation may link to a whole folder, a SKILL.md inside
+  // it, or another symlink. Check the immediate destination and the real file.
+  const kept = library.items.flatMap(it => it.locations).filter(other => !chosen.includes(other))
   for (const loc of chosen) {
-    if (loc.link) continue
-    const linked = library.items.flatMap(it => it.locations).filter(other => other.link && other.real === loc.real)
-    insist(linked.every(other => chosen.includes(other)), "Also select the links to " + loc.label + " or remove them first.")
+    const inside = (file: string) => file === loc.path || file.startsWith(loc.path + "/")
+    const pointsInside = (link: string) => inside(resolve(dirname(link), fs.readlinkSync(link)))
+    const linked = kept.find(other => inside(other.real) || inside(other.file) ||
+      other.link && pointsInside(other.path) || other.fileLink && pointsInside(join(other.real, "SKILL.md")))
+    insist(!linked, "Remove " + linked?.label + " first, or use Uninstall… to select the links and their target together.")
   }
   const changes = chosen.map(loc => ({ target: loc.path, unlink: loc.link, remove: true, replace: true }))
   const tracked = item.sources.find(s => s.scope === input.scope)

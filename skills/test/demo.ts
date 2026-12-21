@@ -1,4 +1,4 @@
-function demo() {
+function sample() {
   const dirs = [["Universal","~/.agents/skills"],["Claude Code","~/.claude/skills"],["Pi","~/.pi/agent/skills"],
     ["OpenCode","~/.config/opencode/skills"], ["Codex","~/.codex/skills"],["Cursor","~/.cursor/skills"]]
     .map(([name,label],i)=>({dir:label,label,agents:[name],scope:"global",primary:i===0}))
@@ -11,11 +11,22 @@ function demo() {
   ] as const).map(([id,source,n],i)=>({ id,name:id,key:id,revision:id,enabled:![2,5,9].includes(i),editable:true,
     description:"Review a web interface for keyboard navigation, screen reader support and color contrast. Use when auditing a page or preparing a design for release.",
     sources:source ? [{source,scope:"global",token:id,supported:true}] : [],
-    locations:dirs.slice(0,n).map((dir,j)=>({root:dir.dir,path:dir.label+"/"+id,label:dir.label+"/"+id,scope:"global",
-      direct:true,file:dirs[0].label+"/"+id+"/SKILL.md",link:j>0})) }))
+    locations:(i===2 ? [dirs[2]] : dirs.slice(0,n)).map((dir,j)=>({root:dir.dir,path:dir.label+"/"+id,label:dir.label+"/"+id,scope:"global",
+      direct:true,file:(j===1 ? dirs[0] : dir).label+"/"+id+"/SKILL.md",link:j===1})) }))
   const states: Record<string, { state: string }> = {}
   items.forEach((it,i)=>{states[it.id]={state:[0,4,6].includes(i)?"outdated":"current"}})
-  return async (action: string, input: { revision?: string; id?: string }) => {
+  return {dirs,items,states}
+}
+const {dirs,items,states} = sample()
+const demoServer = {
+  IsLocal: () => true,
+  async RequestAsync() {
+    const data = items.flatMap(item => item.locations.filter(l=>l.root===dirs[0].dir).map(l=>({id:item.id,path:l.file})))
+    return {ok:true,json:{data}}
+  },
+}
+function demo() {
+  return async (action: string, input: { revision?: string; id?: string; paths?: string[]; scope?: string }) => {
     if(action==="list") return {dirs,items,project:"~/Projects/studio",warnings:[],version:"1.11.0"}
     if(action==="check") return {states,warnings:[]}
     if(action==="read") {
@@ -24,7 +35,12 @@ function demo() {
     }
     if(action==="search") return [{id:"design-guide",key:"northwind/guide@design-guide",source:"northwind/guide",installs:12042,url:"https://skills.sh/northwind/guide/design-guide"}]
     if(action==="preview") return {description:"Design review instructions",body:"## Preparation\n\nRead the style guide.",files:["examples"]}
+    if(action==="remove") {
+      const item = items.find(it=>it.revision===input.revision)!
+      item.locations = item.locations.filter(l=>l.scope!==input.scope || !input.paths?.includes(l.path))
+      if (!item.locations.length) items.splice(items.indexOf(item),1)
+    }
     return {id:input.id}
   }
 }
-export { demo }
+export { demo, demoServer }

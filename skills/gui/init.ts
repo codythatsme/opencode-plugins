@@ -2,6 +2,7 @@ import plugin from "@opencode/plugin"
 import { bridge } from "./bridge.ts"
 import { mount } from "./page.ts"
 import { filter, filters, updateSet } from "./model.ts"
+import { registry } from "./registry.ts"
 import type { Actions, State, Input, Replies, Write, Library, Form, FormOptions, Hit, Installed, Scope } from "./types.ts"
 
 function errorText(error: unknown) {
@@ -14,6 +15,7 @@ export default plugin.defineWindow(ctx => {
   const Menu = ctx.GetService("Menu")
   const Toast = ctx.GetService("Toast")
   const System = ctx.GetService("System")
+  const Server = ctx.GetService("Server")
   const editors = {
     search: ctx.CreateEditor(), query: ctx.CreateEditor(), id: ctx.CreateEditor(),
     description: ctx.CreateEditor(), body: ctx.CreateEditor(), folder: ctx.CreateEditor(),
@@ -25,7 +27,7 @@ export default plugin.defineWindow(ctx => {
     hits: [], states: {}, notices: [], project: null, width: 1100, height: 750,
   }
   let disposed = false
-  let scan = 0, lookup = 0, selection = 0, checks = 0, lastCheck = 0
+  let scan = 0, lookup = 0, selection = 0, checks = 0, lastCheck = 0, registrations = 0
   let draft: Pick<Input, "id" | "description" | "body" | "enabled"> | null = null
   const edits = new Map<string, string>()
   const fire = () => { if (!disposed) changed.Fire() }
@@ -84,11 +86,23 @@ export default plugin.defineWindow(ctx => {
       }
     }
   }
+  async function checkVisibility() {
+    const attempt = ++registrations
+    const paths = await registry(Server, s.project)
+    if (attempt !== registrations || disposed || !s.open) return
+    s.registry = paths
+    if (s.filter === "unseen") {
+      if (!paths) s.filter = "all"
+      if (!s.loading) apply()
+    }
+    fire()
+  }
   async function refresh(force = false, id?: string, path?: string | null) {
     if (busy()) return
     const attempt = ++scan
     s.loading = true
     s.error = ""
+    checkVisibility()
     fire()
     try {
       const library = await run("list")
@@ -147,7 +161,7 @@ export default plugin.defineWindow(ctx => {
   async function chooseFilter() {
     const locations = s.library.dirs.filter(root => s.library.items.some(it => it.locations.some(l => root.dir === l.root)))
     const id = await Menu.OpenAsync({ anchorKey: "sk-filter", label: "Filter skills", align: "end", minWidth: 195, items: [
-      ...Object.entries(filters).map(([id,title]) => ({ id, title, checked: id === s.filter })),
+      ...Object.entries(filters).map(([id,title]) => ({ id, title, checked: id === s.filter, enabled: id !== "unseen" || !!s.registry })),
       { kind: "separator" }, ...locations.map(root => ({ id: root.dir, title: root.label, checked: s.filter === root.dir })),
     ] })
     if (!s.open || busy() || !id) return
@@ -159,8 +173,11 @@ export default plugin.defineWindow(ctx => {
     if (!f || s.writing) return
     f.scope = value
     f.error = ""
-    if (f.kind === "remove") f.selected = new Set(f.item.locations.filter(l => !l.parentLinked && l.scope === value).map(l => l.path))
-    else if (f.kind === "update") {
+    if (f.kind === "remove") {
+      const { location } = f
+      f.selected = new Set(f.item.locations.filter(l => !l.parentLinked && l.scope === value &&
+        (!location || l.path === location.path)).map(l => l.path))
+    } else if (f.kind === "update") {
       f.items = f.all ? updateSet(s, value) : [f.item]
       f.selected = new Set(f.items.map(it => it.revision))
     } else {
@@ -197,7 +214,7 @@ export default plugin.defineWindow(ctx => {
       editors.body.SetText(edits.get(f.item.revision) ?? s.doc.raw)
       focus(editors.body)
     }
-    scope(extra.scope || (f.kind === "remove" ? f.item.locations[0].scope : "global"))
+    scope(f.kind === "remove" ? f.location?.scope ?? f.item.locations[0].scope : extra.scope ?? "global")
   }
   function cancel(saveDraft = false) {
     if (s.writing) return
@@ -227,7 +244,8 @@ export default plugin.defineWindow(ctx => {
       const result = await run(kind, input)
       if (disposed) return
       s.writing = false
-      Toast.Success(({ add: "Skill installed", create: "Skill created", remove: "Uninstalled", edit: "Saved changes",
+      Toast.Success(({ add: "Skill installed", create: "Skill created",
+        remove: form?.kind === "remove" && form.location ? "Removed " + form.location.label : "Uninstalled", edit: "Saved changes",
         update: "Skills updated", copy: "Skill copied", toggle: input.enabled ? "Model invocation on" : "Manual invocation only" })[kind])
       if (kind === "create") draft = null
       if (kind === "edit" && item?.revision) edits.delete(item.revision)
@@ -304,6 +322,7 @@ export default plugin.defineWindow(ctx => {
         s.project = project
         checks++
         s.library = empty()
+        s.registry = undefined
         s.checked = s.checking = false
         s.states = {}
         s.notices = []
@@ -315,7 +334,7 @@ export default plugin.defineWindow(ctx => {
       fire()
     },
     leave() {
-      scan++; selection++
+      scan++; selection++; registrations++
       s.loading = false
       if (!s.writing) cancel(true)
       fire()
@@ -323,6 +342,8 @@ export default plugin.defineWindow(ctx => {
   }
   editors.search.Changed.Connect(() => apply())
   editors.query.Changed.Connect(() => discover())
+  // Discovery can finish after a copy or removal has already been rescanned.
+  Server.OnEvent("skill.updated").Connect(() => { if (s.open) checkVisibility() })
   for (const [name, editor] of Object.entries(editors)) {
     editor.KeyPressed.Connect(key)
     if (!["search","query"].includes(name)) editor.Changed.Connect(fire)
