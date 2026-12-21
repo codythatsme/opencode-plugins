@@ -63,5 +63,6 @@ if (closed || !keys.includes("pr-open")) {
 } else {
   assert.ok(find("pr-search") || find("pr-reader"), "Missing inbox")
   assert.deepEqual(rect("pr-workspace"), rect("panel"), "Inbox must fit the chat area")
-  assert.equal(launcher.inert, false, "Sidebar must stay interactive")
+  const prompt = elements.some(el => el.role === "dialog" && el.label === "Filter by organization")
+  assert.equal(launcher.inert, prompt, "Only the modal organization prompt should block the sidebar")
 }

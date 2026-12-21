@@ -27,6 +27,49 @@ for (const [layout, flags] of [["Sessions", ["--sessions"]], ["Tabs", []]] as co
   })
 }
 
+const scoped = (org: string) => ["pr-open", "pr-filters", "popup-item-organization", `text:${org}`, "key:Enter"]
+const items = (elements: DesktopElement[]) => elements.filter(el => el.key?.startsWith("pr-item-")).map(el => el.label)
+
+test("the organization prompt stays over the inbox and cancelling preserves the saved choice", { skip }, t => {
+  const edit = [...scoped("lumen"), "pr-org"]
+  const prompt = scene(t, "1280x820", ...edit)
+  assert.ok(prompt.some(el => el.role === "dialog" && el.label === "Filter by organization"))
+  assert.ok(prompt.some(el => el.key === "pr-workspace" && el.inert))
+  const cancelled = scene(t, "1280x820", ...edit, "key:Escape")
+  assert.ok(cancelled.some(el => el.text === "org:lumen"))
+  assert.equal(items(cancelled).length, 4)
+})
+
+test("organization follows both queues and the sidebar after reopening the inbox", { skip }, t => {
+  const list = scene(t, "1280x820", ...scoped("Northwind"), "pr-open", "pr-open", "pr-queue-reviews")
+  assert.ok(list.some(el => el.key === "pr-open" && el.label === "Pull Requests, 3 open"))
+  assert.ok(list.some(el => el.text === "org:northwind"))
+  assert.deepEqual(items(list), ["northwind/docs #89 Add examples for keyboard navigation"])
+  assert.ok(!list.some(el => el.path.includes("/pr-reader/") && el.text?.includes("lumen/studio")))
+})
+
+test("status is saved per queue and clearing a search and status keeps the organization", { skip }, t => {
+  const steps = [...scoped("lumen"), "pr-filters", "popup-item-approved",
+    "pr-queue-reviews", "pr-filters", "popup-item-drafts", "pr-queue-mine"]
+  const list = scene(t, "1280x820", ...steps)
+  assert.deepEqual(items(list), ["lumen/studio #482 Restore offline edits when the connection returns"])
+  const reset = scene(t, "1280x820", ...steps, "pr-search", "text:nomatch", "pr-reset")
+  assert.equal(items(reset).length, 4)
+  assert.ok(reset.some(el => el.key === "pr-org"))
+  assert.ok(!reset.some(el => el.key === "pr-clear"))
+})
+
+test("an empty organization clears stale details and can be removed", { skip }, t => {
+  const steps = scoped("empty-org")
+  const empty = scene(t, "1280x820", ...steps)
+  assert.equal(items(empty).length, 0)
+  assert.ok(!empty.some(el => el.key === "pr-review"))
+  assert.ok(empty.some(el => el.key === "pr-open" && el.label === "Pull Requests, 0 open"))
+  const reset = scene(t, "1280x820", ...steps, "pr-clear-org")
+  assert.ok(reset.some(el => el.key === "pr-open" && el.label === "Pull Requests, 9 open"))
+  assert.ok(!reset.some(el => el.key === "pr-org"))
+})
+
 // Exercise the real hit testing between the inbox overlay and the menu.
 function render(t: test.TestContext, ...keys: string[]) {
   const elements = scene(t, "1280x820", "pr-open", "pr-keys", ...keys)

@@ -56,7 +56,11 @@ function github() {
   const mine = data.slice(0, 6).map((d, i) => make(d, i, true))
   const reviews = data.slice(6).map((d, i) => make(d, i, false))
   return {
-    async inbox() { return { viewer, counts: { mine: mine.length, reviews: reviews.length }, mine, reviews } },
+    async inbox(_countsOnly = false, organization = "") {
+      const matches = (pr: Details) => !organization || pr.repo.startsWith(`${organization}/`)
+      const queues = { mine: mine.filter(matches), reviews: reviews.filter(matches) }
+      return { viewer, counts: { mine: queues.mine.length, reviews: queues.reviews.length }, ...queues }
+    },
     async details(pr: Details) { return pr },
     async labels() { return labels },
     async files() { return files },

@@ -1,4 +1,4 @@
-import type { Anchor, ChangedFile, Check, Details, DiffRow, Method, Summary, Thread } from "./types.ts"
+import type { Anchor, ChangedFile, Check, Details, DiffRow, Filters, Method, Summary, Thread } from "./types.ts"
 
 function age(iso: string | number, now: number) {
   const seconds = Math.floor((now - (typeof iso === "number" ? iso : Date.parse(iso))) / 1000)
@@ -22,6 +22,19 @@ function checkStatus(check: Check) {
 const FILTERS: Record<string, string> = {
   all: "All open", ready: "Ready for review", drafts: "Drafts",
   failed: "Failing checks", changes: "Changes requested", approved: "Approved",
+}
+function organizationName(value: string) {
+  const name = value.trim()
+  if (!name) return ""
+  const login = name.replace(/^@/, "").toLowerCase()
+  if (login.length <= 39 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(login)) return login
+}
+function readFilters(value?: Partial<Filters> | null): Filters {
+  const status = (id?: string) => typeof id === "string" && Object.keys(FILTERS).includes(id) ? id : "all"
+  return {
+    organization: typeof value?.organization === "string" ? organizationName(value.organization) ?? "" : "",
+    mine: status(value?.mine), reviews: status(value?.reviews),
+  }
 }
 function filter(items: Summary[], query: string, filter: string) {
   const terms = query.trim().toLowerCase().split(/\s+/)
@@ -113,4 +126,4 @@ function actionsJob(pr: Summary, check: Check) {
   if (!check.detailsUrl?.startsWith(prefix)) return
   return /^\d+\/job\/(\d+)/.exec(check.detailsUrl.slice(prefix.length))?.[1]
 }
-export { age, status, checkStatus, filter, FILTERS, diffRows, range, labelChanges, mergeMethods, canMerge, actionsJob }
+export { age, status, checkStatus, filter, FILTERS, organizationName, readFilters, diffRows, range, labelChanges, mergeMethods, canMerge, actionsJob }

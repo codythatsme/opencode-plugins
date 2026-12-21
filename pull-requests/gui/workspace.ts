@@ -7,7 +7,8 @@ import type { Actions, State, Summary } from "./types.ts"
 
 function sidebar(s: State, a: Actions) {
   const count = (s.counts.mine || 0) + (s.counts.reviews || 0)
-  const hint = s.error || (s.viewer ? `@${s.viewer} · ${s.counts.mine} authored · ${s.counts.reviews} to review` : "Open Pull Requests")
+  const scope = s.filters.organization ? ` · org:${s.filters.organization}` : ""
+  const hint = s.error || (s.viewer ? `@${s.viewer}${scope} · ${s.counts.mine} authored · ${s.counts.reviews} to review` : "Open Pull Requests")
   return ui.col({ w: "full" }, [
     ui.row({ ...row, ...clickable, key: "pr-open", px: 8, gap: 8, h: 28, selected: s.open,
       label: `Pull Requests, ${count} open`, help: hint, onPress: () => a.toggle() }, [
@@ -31,8 +32,10 @@ function itemRow(s: State, a: Actions, item: Summary, i: number) {
   const info = []
   if (item.isDraft) info.push(tag("Draft"))
   else if (review) info.push(text(review[0], { color: colors[review[1]], size: 11, weight: "medium" }))
-  else if (s.queue === "reviews") info.push(muted(`@${item.login}`, { size: 11, truncate: true, shrink: true }))
-  else info.push(muted(item.headRefName, { mono: true, size: 11, truncate: true, shrink: true, minW: 0 }))
+  else if (s.queue === "mine") info.push(muted(item.headRefName, { mono: true, size: 11, truncate: true, shrink: true, minW: 0 }))
+  const author = s.queue === "reviews" ? [
+    avatar(item.login, 16, item.avatarUrl), muted(`@${item.login}`, { size: 11, truncate: true, shrink: true, minW: 0 }),
+  ] : []
   const count = item.comments.totalCount
   return ui.col({ w: "full", px: 9, py: 2 }, [
     ui.col({ ...clickable, w: "full", key: `pr-item-${i}`, gap: 6, radius: 8,
@@ -46,9 +49,7 @@ function itemRow(s: State, a: Actions, item: Summary, i: number) {
       text(item.title, { w: "full", wrap: true, maxLines: 2, size: 14, lineHeight: 19,
         color: "text-strong", weight: "medium", help: item.title.length > 68 ? item.title : undefined }),
       ui.row({ ...row, h: 17, gap: 6 }, [
-        ...info, ui.spacer(),
-        ...(s.queue === "reviews" && (review || item.isDraft) ?
-          [muted(`@${item.login}`, { size: 11, truncate: true, shrink: true, minW: 0 })] : []),
+        ...info, ...(info.length ? [ui.spacer(), ...author] : [...author, ui.spacer()]),
         ...(count ? [icon("bubble", "icon-weak", 13), muted(count, { size: 11 })] : []),
         ci(item.ci),
       ]),
@@ -58,7 +59,9 @@ function itemRow(s: State, a: Actions, item: Summary, i: number) {
 
 function inbox(s: State, a: Actions, version: string, narrow: boolean, width: number) {
   const disabled = !!s.form || !!s.writing
-  const filtered = s.filter !== "all" || !!s.search.Text()
+  const { organization } = s.filters
+  const status = s.filters[s.queue]
+  const filtered = status !== "all" || !!s.search.Text()
   const rows = [
     ui.row({ ...row, px: 19, h: 55, gap: 10 }, [
       icon("pull", "text-strong", 19),
@@ -76,11 +79,18 @@ function inbox(s: State, a: Actions, version: string, narrow: boolean, width: nu
         placeholder: "Search title, repo, # or branch", clearable: !!s.search.Text(), disabled,
         keys: ["ArrowDown", "ArrowUp", "Escape", "Alt+ArrowLeft", "Alt+ArrowRight", "Mod+R"] }),
       tool("pr-filters", "pr-filter", "Filter pull requests", a.filters,
-        { menuTrigger: true, pressed: s.filter !== "all", disabled }),
+        { menuTrigger: true, pressed: status !== "all" || !!organization, disabled }),
     ]),
   ]
-  if (s.filter !== "all") rows.push(ui.row({ ...row, px: 16, pb: 6 }, [
-    tag(FILTERS[s.filter]), tool("pr-clear", "pr-close", "Clear filters", a.clear, { size: "small", disabled }),
+  if (organization || status !== "all") rows.push(ui.row({ ...row, key: "pr-active-filters", px: 16, pb: 6, gap: 4 }, [
+    ...(organization ? [
+      ui.row({ ...clickable, key: "pr-org", label: `Change organization: ${organization}`, onPress: a.editOrganization,
+        minW: 0, shrink: true }, [tag(`org:${organization}`, "text-interactive", "status-info-bg", { help: organization })]),
+      tool("pr-clear-org", "pr-close", "Show all organizations", a.clearOrganization, { size: "small", disabled }),
+    ] : []),
+    ...(status !== "all" ? [
+      tag(FILTERS[status], "text-muted"), tool("pr-clear", "pr-close", "Clear status filter", a.clearStatus, { size: "small", disabled }),
+    ] : []),
   ]))
   if (s.error && s.items.length) rows.push(ui.col({ w: "full", px: 16, pb: 8 }, [
     text(s.error, { wrap: true, color: "status-warning", size: 12 }),
@@ -94,12 +104,15 @@ function inbox(s: State, a: Actions, version: string, narrow: boolean, width: nu
     }))
   } else if (s.loading) rows.push(empty("Loading pull requests…", "", "loading"))
   else if (s.error) rows.push(empty("GitHub unavailable", s.error, "failed", button("pr-retry", "Retry", a.refresh)))
-  else if (filtered) rows.push(empty("No matches", "Try another search or filter.", "pr-find", button("pr-reset", "Clear filters", a.clear)))
+  else if (filtered) rows.push(empty("No matches", "Try another search or filter.", "pr-find",
+    button("pr-reset", "Clear search and status", () => { a.clearStatus(); s.search.SetText("") })))
+  else if (organization) rows.push(empty(s.queue === "mine" ? "No open pull requests" : "No reviews pending",
+    `Showing only repositories owned by ${organization}.`, "passed", button("pr-edit-org", "Change organization", a.editOrganization)))
   else rows.push(empty(s.queue === "mine" ? "No open pull requests" : "No reviews pending",
     s.queue === "mine" ? "Your open PRs and drafts will appear here." : "You’re all caught up.", "passed"))
   if (s.counts[s.queue] > 1000) rows.push(muted("Showing GitHub’s first 1,000 results.", { px: 18, py: 5 }))
-  if (s.viewer) rows.push(ui.divider(), ui.row({ ...row, px: 18, h: 48 }, [
-    avatar(s.viewer, 21), ellipsis(`@${s.viewer}`, { size: 12, color: "text-weak" }),
+  if (s.viewer) rows.push(ui.divider(), ui.row({ ...row, key: "pr-account", px: 18, h: 48 }, [
+    avatar(s.viewer, 21, s.data?.viewerAvatarUrl), ellipsis(`@${s.viewer}`, { size: 12, color: "text-weak" }),
     muted(filtered ? `${s.items.length} result${s.items.length === 1 ? "" : "s"}` :
       s.updated ? `Updated ${age(s.updated, s.now)}` : "GitHub CLI", { size: 11 }),
   ]))

@@ -34,12 +34,16 @@ function tag(value: string | number, color: Color = "text-weak", fill: Color = "
     text(value, { color, size: 11, weight: "medium", truncate: true, shrink: true, ...props }),
   ])
 }
-function avatar(login: string, size = 24) {
+function avatar(login: string, size: number, url?: string | null) {
   const palette = ["cyan", "blue", "orange", "purple", "green", "pink"] as const
   const color = palette[login.charCodeAt(0) % palette.length]
-  return ui.col({ w: size, h: size, radius: size / 2, fill: `avatar-${color}`, center: true, help: login }, [
+  const box = { w: size, h: size, radius: size / 2, help: login }
+  const fallback = ui.col({ ...box, fill: `avatar-${color}`, center: true }, [
     text(login.slice(0, 1).toUpperCase(), { weight: "semibold", color: "avatar-text", size: size * 0.5 }),
   ])
+  // Desktop also accepts local files and server paths as image sources.
+  if (!url?.startsWith("https://avatars.githubusercontent.com/")) return fallback
+  return ui.image({ ...box, src: url, label: login, fit: "cover", placeholder: "surface-2" }, fallback)
 }
 function ci(state?: string | null) {
   const kind = status(state)
@@ -63,7 +67,7 @@ function changes(pr: Changes, bar = false) {
   ])
 }
 function empty(title: string, hint?: string, name = "pull", action?: UiNode | null) {
-  return ui.col({ ...full, center: true, gap: 9, pad: 20, scrollY: true }, [
+  return ui.col({ ...full, key: "pr-empty", center: true, gap: 9, pad: 20, scrollY: true }, [
     name === "loading" ? ui.loader({}) : icon(name, "icon-weak", 24),
     text(title, { weight: "medium", color: "text-strong", textAlign: "center", wrap: true }),
     ...(hint ? [muted(hint, { maxW: 400, lineHeight: 18, wrap: true, textAlign: "center" })] : []),

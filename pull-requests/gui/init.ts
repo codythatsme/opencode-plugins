@@ -1,7 +1,7 @@
 import plugin from "@opencode/plugin"
 import ui from "@opencode/ui"
 import { github } from "./github.ts"
-import { filter, FILTERS, diffRows, range, labelChanges, mergeMethods, canMerge, actionsJob } from "./model.ts"
+import { filter, FILTERS, organizationName, readFilters, diffRows, range, labelChanges, mergeMethods, canMerge, actionsJob } from "./model.ts"
 import { sidebar, workspace } from "./workspace.ts"
 import type { Actions, Anchor, Check, Context, Form, Job, Kind, Mutation, Queue, State, Tab } from "./types.ts"
 
@@ -41,16 +41,18 @@ export default plugin.defineWindow(ctx => {
   const Menu = ctx.GetService("Menu")
   const Layout = ctx.GetService("Layout")
   const Contracts = ctx.GetService("Contracts")
+  const saved = ctx.GetService("Store").Value("filters", readFilters())
   const changed = ctx.CreateSignal()
   const search = ctx.CreateEditor()
   const message = ctx.CreateEditor()
   const s: State = {
     returnLabel: "Back",
-    search, message, queue: "mine", filter: "all", items: [], counts: { mine: 0, reviews: 0 }, tab: "overview",
+    search, message, queue: "mine", filters: readFilters(saved.Get()), items: [], counts: { mine: 0, reviews: 0 }, tab: "overview",
     open: false, width: 1100, height: 750, index: -1, file: -1, now: System.Now(),
   }
   let disposed = false
   let visible = true
+  let editingOrganization = false
   let generation = 0
   let selection = 0
   let lastFetch = 0
@@ -66,13 +68,9 @@ export default plugin.defineWindow(ctx => {
     s.error = ""
     fire()
     try {
-      const data = await gh.inbox(countsOnly)
+      const data = await gh.inbox(countsOnly, s.filters.organization)
       if (disposed || generation !== attempt || s.form) return
-      if (s.viewer !== data.viewer) {
-        s.data = null
-        s.items = []
-        select(-1)
-      }
+      if (s.viewer !== data.viewer) clearInbox()
       s.viewer = data.viewer
       s.counts = data.counts
       lastFetch = System.Now()
@@ -91,9 +89,16 @@ export default plugin.defineWindow(ctx => {
     }
   }
 
+  function clearInbox() {
+    s.data = null
+    s.updated = undefined
+    s.counts = { mine: 0, reviews: 0 }
+    s.items = []
+    select(-1)
+  }
   function applyFilter(reload = false) {
     if (s.form || s.writing) return
-    s.items = filter(s.data?.[s.queue] || [], search.Text(), s.filter)
+    s.items = filter(s.data?.[s.queue] || [], search.Text(), s.filters[s.queue])
     const index = s.items.findIndex(pr => pr.id === s.item?.id)
     select(index >= 0 ? index : 0, false, reload)
   }
@@ -119,7 +124,7 @@ export default plugin.defineWindow(ctx => {
     if (!item) return
     // Coalesce fast keyboard repeats and filter edits into one lookup.
     task.delay(0.12, async () => {
-      if (disposed || attempt !== selection) return
+      if (!isOpen() || attempt !== selection) return
       try {
         const pr = await gh.details(item)
         if (disposed || attempt !== selection || s.form) return
@@ -139,7 +144,6 @@ export default plugin.defineWindow(ctx => {
   function setQueue(queue: Queue) {
     if (s.form || s.writing) return
     s.queue = queue
-    s.filter = "all"
     search.SetText("")
     applyFilter()
   }
@@ -214,14 +218,54 @@ export default plugin.defineWindow(ctx => {
     System.CopyText(value)
     Toast.Success("Copied to clipboard")
   }
+  // A change in another window must not replace the PR under an open review.
+  // Re-read the store when the form closes as well as on the change signal.
+  function syncFilters(reload = false) {
+    if (disposed || s.form || s.writing) return
+    const previous = s.filters
+    s.filters = readFilters(saved.Get())
+    if (previous.organization !== s.filters.organization) {
+      // Don't leave an out-of-scope selection or badge visible if the new fetch fails.
+      clearInbox()
+      reload = true
+    } else if (previous[s.queue] !== s.filters[s.queue]) applyFilter()
+    if (reload) refresh(!isOpen())
+  }
+  saved.Changed.Connect(() => syncFilters())
+  function saveStatus(id: string) {
+    saved.Set({ ...readFilters(saved.Get()), [s.queue]: id })
+  }
+  function saveOrganization(organization: string) {
+    saved.Set({ ...readFilters(saved.Get()), organization })
+  }
+  async function editOrganization() {
+    editingOrganization = true
+    try {
+      const value = await Dialog.PromptAsync({
+        title: "Filter by organization",
+        body: "Limit both queues and the sidebar count to this GitHub organization. Saved on this device.",
+        initial: s.filters.organization, placeholder: "octo-org", confirmLabel: "Apply",
+      })
+      if (!isOpen() || value == null || s.form) return
+      const name = organizationName(value)
+      if (name === undefined) return Toast.Error("Enter a GitHub organization name, such as octo-org.")
+      saveOrganization(name)
+    } finally {
+      editingOrganization = false
+    }
+  }
   async function filters() {
     const id = await Menu.OpenAsync({
-      anchorKey: "pr-filters", align: "end", label: "Filter pull requests", minWidth: 195,
-      items: Object.entries(FILTERS).map(([id, title]) => ({ id, title, checked: s.filter === id })),
+      anchorKey: "pr-filters", align: "end", label: "Filter pull requests", minWidth: 216,
+      items: [
+        { id: "organization", title: "Filter by organization…", checked: !!s.filters.organization },
+        { kind: "separator" },
+        ...Object.entries(FILTERS).map(([id, title]) => ({ id, title, checked: s.filters[s.queue] === id })),
+      ],
     })
     if (!isOpen() || !id || s.form) return
-    s.filter = id
-    applyFilter()
+    if (id === "organization") return editOrganization()
+    saveStatus(id)
   }
   async function more() {
     const pr = s.pr
@@ -290,6 +334,7 @@ export default plugin.defineWindow(ctx => {
   function cancel() {
     if (s.writing) return
     s.form = null
+    syncFilters()
     fire()
   }
   async function submit() {
@@ -336,7 +381,7 @@ export default plugin.defineWindow(ctx => {
         applyFilter()
       }
       if (s.item?.id === pr.id) s.pr = null
-      refresh(!isOpen())
+      syncFilters(true)
     } catch (error) {
       s.writing = false
       form.error = errorText(error)
@@ -357,6 +402,7 @@ export default plugin.defineWindow(ctx => {
   const currentTab = () => Tabs.List().find(tab => tab.active)
   function close() {
     if (!isOpen()) return
+    const needsCount = s.loading && !s.data
     s.open = false
     inboxVisibility?.Withdraw()
     inboxVisibility = null
@@ -366,6 +412,7 @@ export default plugin.defineWindow(ctx => {
     // Keep unsent text when switching threads, but never resume a pending
     // merge, close, or other write confirmation when the user returns.
     if (!s.writing && s.form && !["comment", "reply", "inline", "review"].includes(s.form.kind)) s.form = null
+    syncFilters(needsCount)
     fire()
   }
   function open() {
@@ -432,9 +479,10 @@ export default plugin.defineWindow(ctx => {
   message.KeyPressed.Connect(key)
   const actions: Actions = {
     fire, toggle, close, setQueue, select, refresh: () => refresh(), filters, shortcuts, tab, loadDiff, line, jump,
-    job, openURL, copy, more, begin, cancel, submit, key,
+    job, openURL, copy, more, begin, cancel, submit, key, editOrganization,
+    clearOrganization: () => saveOrganization(""),
     back: () => { s.reveal = false; fire() },
-    clear: () => { s.filter = "all"; search.SetText(""); applyFilter() },
+    clearStatus: () => saveStatus("all"),
   }
   ctx.AddCommand({ id: "open", title: "Open Pull Requests", run: open })
   ctx.AddSlot({
@@ -470,7 +518,7 @@ export default plugin.defineWindow(ctx => {
       windowWidth = props.width
       s.height = props.height - 8
       sidebarWidth = next
-      if (!isOpen() || Dialog.AnyOpen()) return null
+      if (!isOpen() || (Dialog.AnyOpen() && !editingOrganization)) return null
       const left = (Layout.Narrow() ? 0 : sidebarWidth ?? 0) + 8
       s.width = windowWidth - left - 8
       const stamp = [version, s.width, s.height, message.Version(), search.Version(), view.dark].join(":")

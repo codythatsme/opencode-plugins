@@ -1,8 +1,18 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { filter, diffRows, range, status, labelChanges, canMerge, actionsJob, age } from "../gui/model.ts"
+import { filter, organizationName, readFilters, diffRows, range, status, labelChanges, canMerge, actionsJob, age } from "../gui/model.ts"
 import { github } from "./demo.ts"
 
+test("saved filters restore only the organization and known per-queue statuses", () => {
+  assert.deepEqual(readFilters(), { organization: "", mine: "all", reviews: "all" })
+  const saved = { organization: " @Octo-Org ", mine: "drafts", reviews: "approved", search: "temporary" }
+  assert.deepEqual(readFilters(saved), { organization: "octo-org", mine: "drafts", reviews: "approved" })
+  assert.deepEqual(readFilters({ organization: "abc", mine: "constructor" }), { organization: "abc", mine: "all", reviews: "all" })
+  assert.equal(organizationName("   "), "")
+  for (const bad of ["@", "org/repo", "org:example", "-org", "org-", "a".repeat(40), "org is:closed"]) {
+    assert.equal(organizationName(bad), undefined)
+  }
+})
 test("filters combine case-insensitive title, repo, author, number, label and branch words", async () => {
   const { mine } = await github().inbox()
   assert.equal(filter(mine, "Lumen @sam #482 offline frontend feat/", "all")[0].number, 482)

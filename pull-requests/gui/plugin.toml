@@ -5,3 +5,6 @@ entry = "init.ts"
 contract = "1.21"
 description = "Browse, review and manage open GitHub pull requests across repositories using your local GitHub CLI."
 capabilities = ["process"]
+
+[[stores]]
+name = "filters"

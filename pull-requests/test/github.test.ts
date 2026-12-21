@@ -34,15 +34,48 @@ test("inbox keeps drafts, follows each queue's cursor independently and deduplic
   assert.equal(list.mine.length, 2)
   assert.equal(list.mine[1].isDraft, true)
   assert.equal(list.reviews.length, 0)
-  assert.match(calls[0].input.query, /author:@me/)
-  assert.match(calls[0].input.query, /review-requested:@me/)
-  assert.deepEqual(calls[1].input.variables, { mine: "abc" })
+  const { mineQuery, reviewsQuery } = calls[0].input.variables
+  assert.equal(mineQuery, "is:pr is:open author:@me sort:updated-desc")
+  assert.equal(reviewsQuery, "is:pr is:open review-requested:@me sort:updated-desc")
+  assert.deepEqual(calls[1].input.variables, { mine: "abc", mineQuery })
   assert.doesNotMatch(calls[1].input.query, /reviews:/)
 })
-test("count request does not retrieve PR bodies or individual rows", async () => {
-  const { gh, calls } = harness({ data: { viewer, mine: { issueCount: 9 }, reviews: { issueCount: 2 } } })
-  assert.deepEqual((await gh.inbox(true)).counts, { mine: 9, reviews: 2 })
-  assert.doesNotMatch(calls[0].input.query, /nodes|body/)
+test("organization scopes both badge counts and all pages of both queues by exact repository owner", async () => {
+  const other = { ...pr, id: "other", repository: { nameWithOwner: "org-extra/repo" }, url: "https://github.com/org-extra/repo/pull/42" }
+  const { gh, calls } = harness(
+    { data: { viewer, mine: { issueCount: 9 }, reviews: { issueCount: 2 } } },
+    { data: { viewer, mine: page([pr, other]), reviews: page([], "next") } },
+    { data: { viewer, reviews: page([pr]) } })
+  assert.deepEqual((await gh.inbox(true, "org")).counts, { mine: 9, reviews: 2 })
+  assert.doesNotMatch(calls[0].input.query, /nodes|body|avatarUrl/)
+  const list = await gh.inbox(false, " @Org ")
+  assert.deepEqual(list.mine.map(item => item.repo), ["org/repo"])
+  assert.deepEqual(list.reviews.map(item => item.repo), ["org/repo"])
+  const { mineQuery, reviewsQuery } = calls[0].input.variables
+  assert.equal(mineQuery, "is:pr is:open author:@me sort:updated-desc org:org")
+  assert.equal(reviewsQuery, "is:pr is:open review-requested:@me sort:updated-desc org:org")
+  assert.deepEqual(calls[1].input.variables, calls[0].input.variables)
+  assert.deepEqual(calls[2].input.variables, { reviews: "next", reviewsQuery })
+  await assert.rejects(gh.inbox(false, "org author:someone"), /Invalid GitHub organization/)
+  assert.equal(calls.length, 3)
+})
+test("GitHub supplies small avatars for the viewer, PR authors, reviewers and discussion, including deleted authors", async () => {
+  const user = { ...viewer, avatarUrl: "https://avatars.githubusercontent.com/u/1?s=64" }
+  const node = { ...pr, author: { login: "ana", avatarUrl: "https://avatars.githubusercontent.com/u/2?s=64" } }
+  const { gh, calls } = harness(
+    { data: { viewer: user, mine: page([{ ...pr, author: null }]), reviews: page([node]) } },
+    { data: { viewer, node } })
+  const list = await gh.inbox()
+  assert.equal(list.viewerAvatarUrl, user.avatarUrl)
+  assert.equal(list.mine[0].login, "ghost")
+  assert.equal(list.mine[0].avatarUrl, undefined)
+  assert.equal(list.reviews[0].avatarUrl, node.author.avatarUrl)
+  assert.equal((await gh.details(pr)).avatarUrl, node.author.avatarUrl)
+  assert.match(calls[0].input.query, /viewer \{ login avatarUrl\(size: 64\)/)
+  const query = calls[1].input.query
+  assert.equal(query.match(/author \{ login avatarUrl\(size: 64\)/g)?.length, 4)
+  assert.match(query, /on User \{ login avatarUrl/)
+  assert.match(query, /on Team \{ name avatarUrl/)
 })
 test("rejects unexpected URLs and incomplete API replies", async () => {
   const { gh } = harness({ data: { viewer, mine: page([{ ...pr, url: "file:///tmp" }]), reviews: page([]) } })

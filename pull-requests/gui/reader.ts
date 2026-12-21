@@ -2,23 +2,23 @@ import ui from "@opencode/ui"
 import { age, checkStatus, canMerge, actionsJob } from "./model.ts"
 import { flex, full, row, clickable, colors, reviews, text, muted, ellipsis, icon, tool, button, tag,
   avatar, ci, labelDot, changes, empty, tabs } from "./widgets.ts"
-import type { Actions, Comment, Details, DiffRow, Review, State, Thread } from "./types.ts"
+import type { Actions, Actor, Comment, Details, DiffRow, Review, State, Thread } from "./types.ts"
 type Reader = State & { pr: Details }
 
 function markdown(body: string) {
   return ui.markdown({ source: body, selectable: true, size: 13, lineHeight: 21, w: "full" })
 }
-function author(login: string, time: string, now: number, label?: string) {
+function author(actor: Actor | null | undefined, time: string, now: number, label?: string) {
+  const login = actor?.login || "ghost"
   return ui.row({ ...row, gap: 8 }, [
-    avatar(login, 22), text(login, { size: 13, weight: "medium", color: "text-strong", truncate: true, shrink: true }),
+    avatar(login, 22, actor?.avatarUrl), text(login, { size: 13, weight: "medium", color: "text-strong", truncate: true, shrink: true }),
     ...(label ? [muted(label, { shrink: true, truncate: true })] : []),
     ui.spacer(), muted(age(time, now), { size: 11, help: time }),
   ])
 }
 function note(s: Reader, a: Actions, comment: Comment | Review, thread?: Thread) {
-  const login = comment.author?.login || "ghost"
   const state = reviews[comment.state ?? ""]?.[0]
-  const content = [author(login, "submittedAt" in comment ? comment.submittedAt : comment.createdAt, s.now, state)]
+  const content = [author(comment.author, "submittedAt" in comment ? comment.submittedAt : comment.createdAt, s.now, state)]
   if (thread) {
     content.push(ui.row({ ...row }, [
       ellipsis(`${thread.path}${thread.line ? `:${thread.line}` : ""}`, { mono: true, size: 11, color: "text-weak" }),
@@ -28,7 +28,7 @@ function note(s: Reader, a: Actions, comment: Comment | Review, thread?: Thread)
   if (comment.body?.trim()) content.push(markdown(comment.body))
   if (thread) {
     for (const reply of thread.comments.nodes.slice(1)) {
-      content.push(ui.divider(), author(reply.author?.login || "ghost", reply.createdAt, s.now), markdown(reply.body))
+      content.push(ui.divider(), author(reply.author, reply.createdAt, s.now), markdown(reply.body))
     }
     if (thread.comments.totalCount > thread.comments.nodes.length) content.push(muted("More replies on GitHub"))
     if (thread.viewerCanReply && comment.databaseId) content.push(ui.row({ w: "full", justify: "end" }, [
@@ -50,7 +50,7 @@ function activity(s: Reader, a: Actions, wide: boolean) {
   ].sort((a, b) => a.time < b.time ? -1 : a.time === b.time ? 0 : 1)
   const nodes = [
     ui.col({ w: "full", gap: 14, pb: 6 }, [
-      author(pr.login, pr.createdAt, s.now, "opened this pull request"),
+      author(pr, pr.createdAt, s.now, "opened this pull request"),
       pr.body?.trim() ? markdown(pr.body) : muted("No description provided."),
     ]),
     ui.divider(),
@@ -71,19 +71,21 @@ function activity(s: Reader, a: Actions, wide: boolean) {
 function summary(s: Reader, a: Actions, wide: boolean) {
   const pr = s.pr
   const title = (label: string) => text(label, { color: "text-strong", size: 12, weight: "semibold" })
-  const latest = new Map<string, string>()
+  const latest = new Map<string, { state: string; avatarUrl?: string | null }>()
   for (const review of pr.reviews.nodes) {
-    if (review.author && review.state !== "PENDING") latest.set(review.author.login, review.state)
+    if (review.author && review.state !== "PENDING") {
+      latest.set(review.author.login, { state: review.state, avatarUrl: review.author.avatarUrl })
+    }
   }
   for (const { requestedReviewer: reviewer } of pr.reviewRequests.nodes) {
     const name = reviewer?.login || reviewer?.name
-    if (name) latest.set(name, "REVIEW_REQUIRED")
+    if (name) latest.set(name, { state: "REVIEW_REQUIRED", avatarUrl: reviewer?.avatarUrl })
   }
   const reviewRows = []
-  for (const [name, state] of latest) {
+  for (const [name, { state, avatarUrl }] of latest) {
     const [label, kind] = reviews[state] || ["Reviewed", "none"]
     reviewRows.push(ui.row({ ...row, help: label }, [
-      avatar(name, 20), ellipsis(name, { size: 12 }), icon(kind, colors[kind], 15),
+      avatar(name, 20, avatarUrl), ellipsis(name, { size: 12 }), icon(kind, colors[kind], 15),
     ]))
   }
   const passed = pr.checks.filter(check => checkStatus(check) === "passed").length
@@ -274,7 +276,7 @@ function reader(s: Reader, a: Actions, version: string, width: number) {
     ], s.tab, a.tab),
     ui.spacer(), ...(!tight ? [changes(pr, width > 660)] : []),
   ]))
-  return ui.col({ ...full }, [
+  return ui.col({ ...full, key: `pr-details-${pr.id}` }, [
     ui.col({ w: "full", pt: short ? 10 : 18, gap: short ? 5 : 12, px: inset }, header),
     ui.divider(),
     s.tab === "overview" ? overview(s, a, width) : s.tab === "files" ? files(s, a, version) : checks(s, a),

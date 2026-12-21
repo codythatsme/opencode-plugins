@@ -1,4 +1,5 @@
-import type { ChangedFile, Check, Details, Inbox, Label, Mutation, Queue, Step, Summary, Target } from "./types.ts"
+import { organizationName } from "./model.ts"
+import type { Actor, ChangedFile, Check, Details, Inbox, Label, Mutation, Queue, Step, Summary, Target } from "./types.ts"
 
 type Invocation = ProcessSpec & { args: string[]; env: Record<string, string> }
 type Result = Pick<ProcessOutput, "ok" | "stdout"> & Partial<ProcessOutput>
@@ -7,11 +8,11 @@ interface Page<T> {
   nodes: T[]
   pageInfo: { hasNextPage: boolean; endCursor: string | null }
 }
-interface Viewer { viewer: { login: string } }
+interface Viewer { viewer: Actor }
 type Verification = Viewer & { node: Omit<Target, "repo" | "viewer" | "number"> & { state: string } }
-type RawSummary = Omit<Summary, "viewer" | "login" | "ci" | "repo" | "labels"> & {
+type RawSummary = Omit<Summary, "viewer" | keyof Actor | "ci" | "repo" | "labels"> & {
   repository: { nameWithOwner: string }
-  author: { login: string } | null
+  author: Actor | null
   labels: { nodes: Label[] }
   commits: { nodes: { commit: { statusCheckRollup?: { state: string; contexts?: Page<Check> } } }[] }
 }
@@ -24,8 +25,9 @@ const SEARCH = {
   mine: "is:pr is:open author:@me sort:updated-desc",
   reviews: "is:pr is:open review-requested:@me sort:updated-desc",
 }
+const ACTOR = "login avatarUrl(size: 64)"
 const FIELDS = `
-  id number title state url updatedAt createdAt isDraft author { login }
+  id number title state url updatedAt createdAt isDraft author { ${ACTOR} }
   repository { nameWithOwner } headRefName baseRefName headRefOid
   reviewDecision additions deletions changedFiles comments(last: 40) { totalCount }
   labels(first: 100) { nodes { id name color } }
@@ -45,13 +47,13 @@ const DETAILS = `query Details($id: ID!, $cursor: String) {
     body mergeable mergeStateStatus viewerDidAuthor viewerCanClose viewerCanLabel viewerCanUpdate
     repository { mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed viewerPermission }
     reviewRequests(first: 40) { nodes { requestedReviewer {
-      ... on User { login } ... on Team { name }
+      ... on User { ${ACTOR} } ... on Team { name avatarUrl(size: 64) }
     } } }
-    comments(last: 40) { nodes { body createdAt author { login } } }
-    reviews(last: 40) { totalCount nodes { body state submittedAt author { login } } }
+    comments(last: 40) { nodes { body createdAt author { ${ACTOR} } } }
+    reviews(last: 40) { totalCount nodes { body state submittedAt author { ${ACTOR} } } }
     reviewThreads(last: 50) { totalCount nodes {
       path line diffSide isOutdated isResolved viewerCanReply
-      comments(first: 20) { totalCount nodes { databaseId: fullDatabaseId body createdAt author { login } } }
+      comments(first: 20) { totalCount nodes { databaseId: fullDatabaseId body createdAt author { ${ACTOR} } } }
     } }
     commits(last: 1) { nodes { commit { statusCheckRollup { ${CHECKS} } } } }
   } }
@@ -69,7 +71,7 @@ function normalize<T extends RawSummary>(node: T, viewer: string) {
   const rollup = node.commits.nodes[0]?.commit.statusCheckRollup
   return {
     ...node, repo, viewer, ci: rollup?.state, contexts: rollup?.contexts,
-    labels: node.labels.nodes, login: node.author?.login || "ghost",
+    labels: node.labels.nodes, login: node.author?.login || "ghost", avatarUrl: node.author?.avatarUrl,
   }
 }
 
@@ -114,26 +116,33 @@ function github(process: Runner) {
     if (result.errors?.length) throw new Error(result.errors[0].message)
     return result.data
   }
-  async function inbox(countsOnly = false) {
+  async function inbox(countsOnly = false, organization = "") {
+    const org = organizationName(organization)
+    if (org === undefined) throw new Error("Invalid GitHub organization name.")
     const result: Inbox = { mine: [], reviews: [], counts: { mine: 0, reviews: 0 }, viewer: "" }
     const cursors: Partial<Record<Queue, string | null>> = { mine: null, reviews: null }
     while (Object.keys(cursors).length) {
       const keys = Object.keys(cursors) as Queue[]
-      const params = keys.map(key => `$${key}: String`).join(", ")
-      const fields = keys.map(key => `${key}: search(type: ISSUE, query: "${SEARCH[key]}",
+      const params = keys.map(key => `$${key}: String, $${key}Query: String!`).join(", ")
+      const variables: Record<string, string | null> = { ...cursors }
+      for (const key of keys) variables[`${key}Query`] = SEARCH[key] + (org ? ` org:${org}` : "")
+      const fields = keys.map(key => `${key}: search(type: ISSUE, query: $${key}Query,
         first: ${countsOnly ? 1 : 50}, after: $${key}) {
           issueCount ${countsOnly ? "" : `pageInfo { hasNextPage endCursor }
           nodes { ... on PullRequest { ${FIELDS} } }`}
         }`).join("\n")
-      const data = await graphql<Search>(`query Inbox(${params}) { viewer { login } ${fields} }`, cursors)
+      const data = await graphql<Search>(`query Inbox(${params}) { viewer { ${countsOnly ? "login" : ACTOR} } ${fields} }`, variables)
       if (result.viewer && result.viewer !== data.viewer.login) throw new Error("GitHub account changed. Refresh.")
       result.viewer = data.viewer.login
+      result.viewerAvatarUrl = data.viewer.avatarUrl
       for (const key of keys) {
         const page = data[key]
         result.counts[key] = page.issueCount
         const seen = new Set(result[key].map(pr => pr.id))
         for (const item of page.nodes || []) {
-          if (item?.state === "OPEN" && !seen.has(item.id)) result[key].push(normalize(item, result.viewer))
+          if (item?.state !== "OPEN" || seen.has(item.id)) continue
+          const pr = normalize(item, result.viewer)
+          if (!org || pr.repo.toLowerCase().startsWith(`${org}/`)) result[key].push(pr)
         }
         if (page.pageInfo?.hasNextPage && page.pageInfo.endCursor && result[key].length < 1000) {
           cursors[key] = page.pageInfo.endCursor

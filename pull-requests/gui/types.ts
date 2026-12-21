@@ -1,4 +1,6 @@
 export type Queue = "mine" | "reviews"
+export type Filters = Record<Queue, string> & { organization: string }
+export interface Actor { login: string; avatarUrl?: string | null }
 export type Tab = "overview" | "checks" | "files"
 export interface Label { id: string; name: string; color: string }
 export interface Check {
@@ -14,7 +16,7 @@ export interface Check {
 export interface Step extends Check { number: number; name: string }
 export interface Entry {
   databaseId?: string | number
-  author?: { login: string } | null
+  author?: Actor | null
   body: string
   state?: string
 }
@@ -41,13 +43,12 @@ export interface Target {
   isDraft: boolean
 }
 export interface Changes { additions: number; deletions: number }
-export interface Summary extends Target, Changes {
+export interface Summary extends Target, Changes, Actor {
   title: string
   state: string
   updatedAt: string
   createdAt: string
   headRefName: string
-  login: string
   labels: Label[]
   ci?: string | null
   reviewDecision: string | null
@@ -73,9 +74,13 @@ export interface Details extends Summary {
   comments: Connection<Comment>
   reviews: Connection<Review>
   reviewThreads: Connection<Thread>
-  reviewRequests: { nodes: { requestedReviewer: { login?: string; name?: string } | null }[] }
+  reviewRequests: { nodes: { requestedReviewer: (Partial<Actor> & { name?: string }) | null }[] }
 }
-export type Inbox = Record<Queue, Summary[]> & { viewer: string; counts: Record<Queue, number> }
+export type Inbox = Record<Queue, Summary[]> & {
+  viewer: string
+  viewerAvatarUrl?: string | null
+  counts: Record<Queue, number>
+}
 export interface ChangedFile extends Changes {
   filename: string
   status: string
@@ -137,7 +142,7 @@ export interface State {
   search: Editor
   message: Editor
   queue: Queue
-  filter: string
+  filters: Filters
   items: Summary[]
   counts: Record<Queue, number>
   tab: Tab
@@ -170,6 +175,8 @@ export interface Actions {
   select(index: number, reveal?: boolean): void
   refresh(): void
   filters(): void
+  editOrganization(): void
+  clearOrganization(): void
   shortcuts(): void
   tab(name: Tab): void
   loadDiff(): void
@@ -184,5 +191,5 @@ export interface Actions {
   submit(): void
   key(name: string): void
   back(): void
-  clear(): void
+  clearStatus(): void
 }
